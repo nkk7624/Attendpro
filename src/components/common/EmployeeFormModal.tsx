@@ -103,18 +103,24 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
     const safeHours = Math.max(1, Math.min(24, Number(customWorkHours) || 8.5));
     const safeWeekOff = weekOffDays.length > 0 ? weekOffDays : [0];
 
+    const cleanCode = empCode
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]+/g, '-')
+      .replace(/^-|-$/g, '') || `EMP-${101 + employees.length}`;
+
     if (isEdit && employee) {
       updateEmployee(
         employee.id,
         {
-          empCode: empCode.trim().toUpperCase(),
-          name: name.trim(),
+          empCode: cleanCode,
+          name: name.trim() || employee.name,
           email: email.trim(),
           phone: phone.trim(),
-          designation: designation.trim(),
-          department: department.trim(),
-          location: location.trim(),
-          joiningDate,
+          designation: designation.trim() || employee.designation || 'Team Member',
+          department: department.trim() || employee.department || 'Operations',
+          location: location.trim() || employee.location || 'Bengaluru HQ',
+          joiningDate: joiningDate || employee.joiningDate,
           status,
           shift,
           shiftStart,
@@ -132,7 +138,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       onClose();
     } else {
       const ok = addEmployee({
-        empCode: empCode.trim().toUpperCase(),
+        empCode: cleanCode,
         name: name.trim(),
         email: email.trim() || `${name.trim().toLowerCase().replace(/\s+/g, '.')}@attendpro.in`,
         phone: phone.trim() || '+91 98000 00000',

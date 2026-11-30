@@ -148,7 +148,7 @@ service cloud.firestore {
     // Organization settings
     match /orgSettings/{settingId} {
       allow get: if isValidId(settingId);
-      allow list: if resource.data.companyName is string;
+      allow list: if true;
       allow create, update: if isValidId(settingId) && isValidOrgSettings(incoming());
       allow delete: if false;
     }
@@ -156,7 +156,7 @@ service cloud.firestore {
     // Employees
     match /employees/{empId} {
       allow get: if isValidId(empId);
-      allow list: if resource.data.empCode is string && resource.data.empCode.size() <= 32;
+      allow list: if true;
       allow create, update: if isValidId(empId) && isValidEmployee(incoming());
       allow delete: if isValidId(empId);
     }
@@ -164,7 +164,7 @@ service cloud.firestore {
     // Daily Attendance entries
     match /attendance/{entryId} {
       allow get: if isValidId(entryId);
-      allow list: if resource.data.empCode is string && resource.data.date is string;
+      allow list: if true;
       allow create, update: if isValidId(entryId) && isValidAttendance(incoming());
       allow delete: if isValidId(entryId);
     }
@@ -172,7 +172,7 @@ service cloud.firestore {
     // Leave requests
     match /leaveRequests/{leaveId} {
       allow get: if isValidId(leaveId);
-      allow list: if resource.data.empCode is string && resource.data.status in ['Pending', 'Approved', 'Declined'];
+      allow list: if true;
       allow create, update: if isValidId(leaveId) && isValidLeaveRequest(incoming());
       allow delete: if isValidId(leaveId);
     }
@@ -180,7 +180,7 @@ service cloud.firestore {
     // QR Stations
     match /qrStations/{stationId} {
       allow get: if isValidId(stationId);
-      allow list: if resource.data.code is string;
+      allow list: if true;
       allow create, update: if isValidId(stationId) && isValidQrStation(incoming());
       allow delete: if isValidId(stationId);
     }
@@ -188,7 +188,7 @@ service cloud.firestore {
     // Real-time QR Scan feed
     match /liveScans/{scanId} {
       allow get: if isValidId(scanId);
-      allow list: if resource.data.empCode is string && resource.data.action in ['Clock In', 'Clock Out'];
+      allow list: if true;
       allow create: if isValidId(scanId) && isValidLiveScan(incoming());
       allow update, delete: if false;
     }
