@@ -4,10 +4,11 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastContainer } from './components/common/ToastContainer';
 import { AdminShell } from './components/layouts/AdminShell';
 import { AppProvider, useApp } from './context/AppContext';
-import { SignInPage } from './pages/SignInPage';
+import { LandingPage } from './pages/LandingPage';
 import { AdminCalendarPage } from './pages/admin/AdminCalendarPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AdminEmployeesPage } from './pages/admin/AdminEmployeesPage';
@@ -18,7 +19,7 @@ import { AdminSettingsPage } from './pages/admin/AdminSecondaryPages';
 import { EmployeePortalPage } from './pages/employee/EmployeePortalPage';
 
 const AppRouter: React.FC = () => {
-  const { route, navigate, employees } = useApp();
+  const { route, navigate, employees, adminSession } = useApp();
   const [selectedCalendarEmpCode, setSelectedCalendarEmpCode] = useState<string>(
     employees[0]?.empCode || 'EMP-101'
   );
@@ -33,11 +34,18 @@ const AppRouter: React.FC = () => {
   };
 
   const renderPage = () => {
+    if (route === 'landing' || route === 'signin') {
+      return <LandingPage />;
+    }
+    if (route === 'employee-portal') {
+      return <EmployeePortalPage />;
+    }
+    // Require saved Admin ID + Password authentication for all Admin panels
+    if (!adminSession) {
+      return <LandingPage />;
+    }
+
     switch (route) {
-      case 'signin':
-        return <SignInPage />;
-      case 'employee-portal':
-        return <EmployeePortalPage />;
       case 'admin-employees':
         return (
           <AdminShell>
@@ -94,8 +102,10 @@ const AppRouter: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppRouter />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <AppRouter />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

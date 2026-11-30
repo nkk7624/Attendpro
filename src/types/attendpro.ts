@@ -1,4 +1,5 @@
 export type AppRoute =
+  | 'landing'
   | 'admin-dashboard'
   | 'admin-employees'
   | 'admin-calendar'
@@ -10,6 +11,21 @@ export type AppRoute =
   | 'signin';
 
 export type UserRole = 'admin' | 'employee';
+
+export interface AdminSession {
+  adminId: string;
+  name: string;
+  companyName: string;
+}
+
+export interface AdminAccount {
+  adminId: string;
+  name: string;
+  companyName: string;
+  passwordSalt: string;
+  passwordHash: string;
+  createdAt: string;
+}
 
 export type ShiftCode = 'Shift A' | 'Shift B' | 'Shift C' | 'Custom';
 

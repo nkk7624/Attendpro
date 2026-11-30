@@ -15,7 +15,7 @@ const PAGE_TITLES: Record<string, string> = {
 };
 
 export const AdminShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { route, navigate, orgSettings, leaveRequests, signOut } = useApp();
+  const { route, navigate, orgSettings, leaveRequests, adminSession, signOut } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [istClock, setIstClock] = useState(() => getIstNowString());
 
@@ -93,6 +93,14 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({ children }
       </div>
 
       <div className="p-3 border-t border-white/10 flex flex-col gap-2">
+        {adminSession && (
+          <div className="px-3 py-2 rounded-lg bg-white/5 text-xs">
+            <div className="font-semibold text-white truncate">{adminSession.name}</div>
+            <div className="text-[11px] font-mono text-slate-400 truncate">
+              Admin ID: {adminSession.adminId}
+            </div>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => handleNav('employee-portal')}

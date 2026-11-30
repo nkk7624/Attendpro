@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll(['adminId', 'name', 'companyName', 'passwordSalt', 'passwordHash', 'createdAt'])
+        && data.keys().hasOnly(['adminId', 'name', 'companyName', 'passwordSalt', 'passwordHash', 'createdAt'])
+        && data.adminId is string && data.adminId.size() >= 3 && data.adminId.size() <= 32 && data.adminId.matches('^[A-Za-z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.passwordSalt is string && data.passwordSalt.size() >= 16 && data.passwordSalt.size() <= 64
+        && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40;
+    }
+
+    function isValidOrgSettings(data) {
+      return data.keys().hasAll(['companyName', 'timezone', 'adminName', 'adminEmail', 'defaultWeekOffDays'])
+        && data.keys().hasOnly(['companyName', 'timezone', 'adminName', 'adminEmail', 'defaultWeekOffDays'])
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 80
+        && data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 80
+        && data.adminEmail is string && data.adminEmail.size() >= 1 && data.adminEmail.size() <= 120
+        && data.defaultWeekOffDays is list && data.defaultWeekOffDays.size() <= 7;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+          'id', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
+          'department', 'location', 'joiningDate', 'status', 'shift',
+          'shiftStart', 'shiftEnd', 'customWorkHours', 'weekOffDays', 'leaveBalances'
+        ])
+        && data.keys().hasOnly([
+          'id', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
+          'department', 'location', 'joiningDate', 'status', 'avatarUrl', 'shift',
+          'shiftStart', 'shiftEnd', 'customWorkHours', 'weekOffDays', 'leaveBalances'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4
+        && data.email is string && data.email.size() <= 120
+        && data.phone is string && data.phone.size() <= 32
+        && data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 80
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.joiningDate is string && data.joiningDate.size() >= 1 && data.joiningDate.size() <= 20
+        && data.status in ['Active', 'On Leave', 'Inactive']
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && data.shift in ['Shift A', 'Shift B', 'Shift C', 'Custom']
+        && data.shiftStart is string && data.shiftStart.size() >= 4 && data.shiftStart.size() <= 10
+        && data.shiftEnd is string && data.shiftEnd.size() >= 4 && data.shiftEnd.size() <= 10
+        && data.customWorkHours is number && data.customWorkHours >= 0 && data.customWorkHours <= 24
+        && data.weekOffDays is list && data.weekOffDays.size() <= 7
+        && data.leaveBalances is map
+        && data.leaveBalances.keys().hasAll(['paid', 'sick', 'casual'])
+        && data.leaveBalances.paid is number
+        && data.leaveBalances.sick is number
+        && data.leaveBalances.casual is number;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['id', 'empCode', 'date', 'status', 'shift', 'targetHours', 'workedHours', 'otHours'])
+        && data.keys().hasOnly([
+          'id', 'empCode', 'date', 'status', 'shift', 'targetHours',
+          'checkIn', 'checkOut', 'workedHours', 'otHours', 'otManualOverride', 'note'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
+        && data.date is string && data.date.size() == 10
+        && data.status in ['Present', 'Absent', 'Week Off', 'Leave']
+        && data.shift in ['Shift A', 'Shift B', 'Shift C', 'Custom']
+        && data.targetHours is number && data.targetHours >= 0 && data.targetHours <= 24
+        && data.workedHours is number && data.workedHours >= 0 && data.workedHours <= 24
+        && data.otHours is number && data.otHours >= 0 && data.otHours <= 24
+        && (!('checkIn' in data) || (data.checkIn is string && data.checkIn.size() <= 10))
+        && (!('checkOut' in data) || (data.checkOut is string && data.checkOut.size() <= 10))
+        && (!('otManualOverride' in data) || data.otManualOverride is bool)
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300));
+    }
+
+    function isValidLeaveRequest(data) {
+      return data.keys().hasAll(['id', 'empCode', 'empName', 'department', 'leaveType', 'startDate', 'endDate', 'days', 'reason', 'status', 'appliedOn'])
+        && data.keys().hasOnly(['id', 'empCode', 'empName', 'department', 'leaveType', 'startDate', 'endDate', 'days', 'reason', 'status', 'appliedOn'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
+        && data.empName is string && data.empName.size() >= 1 && data.empName.size() <= 100
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.leaveType in ['Paid Leave', 'Sick Leave', 'Casual Leave']
+        && data.startDate is string && data.startDate.size() >= 1 && data.startDate.size() <= 20
+        && data.endDate is string && data.endDate.size() >= 1 && data.endDate.size() <= 20
+        && data.days is number && data.days >= 1 && data.days <= 60
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300
+        && data.status in ['Pending', 'Approved', 'Declined']
+        && data.appliedOn is string && data.appliedOn.size() >= 1 && data.appliedOn.size() <= 20;
+    }
+
+    function isValidQrStation(data) {
+      return data.keys().hasAll(['id', 'code', 'label', 'location', 'createdAt'])
+        && data.keys().hasOnly(['id', 'code', 'label', 'location', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 120
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 20;
+    }
+
+    function isValidLiveScan(data) {
+      return data.keys().hasAll(['id', 'empCode', 'empName', 'department', 'shift', 'action', 'time24Ist', 'date', 'stationLabel'])
+        && data.keys().hasOnly(['id', 'empCode', 'empName', 'department', 'shift', 'action', 'time24Ist', 'date', 'stationLabel', 'workedHours', 'otHours'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
+        && data.empName is string && data.empName.size() >= 1 && data.empName.size() <= 100
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.shift in ['Shift A', 'Shift B', 'Shift C', 'Custom']
+        && data.action in ['Clock In', 'Clock Out']
+        && data.time24Ist is string && data.time24Ist.size() >= 1 && data.time24Ist.size() <= 10
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.stationLabel is string && data.stationLabel.size() >= 1 && data.stationLabel.size() <= 80
+        && (!('workedHours' in data) || (data.workedHours is number && data.workedHours >= 0 && data.workedHours <= 24))
+        && (!('otHours' in data) || (data.otHours is number && data.otHours >= 0 && data.otHours <= 24));
+    }
+
+    // Connection test probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin ID + Salted Password Hash accounts (no listing; cannot overwrite existing Admin ID)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId);
+      allow list: if false;
+      allow create: if isValidId(adminId) && !exists(/databases/$(database)/documents/admins/$(adminId)) && isValidAdminAccount(incoming()) && incoming().adminId == adminId;
+      allow update, delete: if false;
+    }
+
+    // Organization settings
+    match /orgSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if resource.data.companyName is string;
+      allow create, update: if isValidId(settingId) && isValidOrgSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Employees
+    match /employees/{empId} {
+      allow get: if isValidId(empId);
+      allow list: if resource.data.empCode is string && resource.data.empCode.size() <= 32;
+      allow create, update: if isValidId(empId) && isValidEmployee(incoming());
+      allow delete: if isValidId(empId);
+    }
+
+    // Daily Attendance entries
+    match /attendance/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if resource.data.empCode is string && resource.data.date is string;
+      allow create, update: if isValidId(entryId) && isValidAttendance(incoming());
+      allow delete: if isValidId(entryId);
+    }
+
+    // Leave requests
+    match /leaveRequests/{leaveId} {
+      allow get: if isValidId(leaveId);
+      allow list: if resource.data.empCode is string && resource.data.status in ['Pending', 'Approved', 'Declined'];
+      allow create, update: if isValidId(leaveId) && isValidLeaveRequest(incoming());
+      allow delete: if isValidId(leaveId);
+    }
+
+    // QR Stations
+    match /qrStations/{stationId} {
+      allow get: if isValidId(stationId);
+      allow list: if resource.data.code is string;
+      allow create, update: if isValidId(stationId) && isValidQrStation(incoming());
+      allow delete: if isValidId(stationId);
+    }
+
+    // Real-time QR Scan feed
+    match /liveScans/{scanId} {
+      allow get: if isValidId(scanId);
+      allow list: if resource.data.empCode is string && resource.data.action in ['Clock In', 'Clock Out'];
+      allow create: if isValidId(scanId) && isValidLiveScan(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

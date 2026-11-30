@@ -22,6 +22,7 @@ export const EmployeePortalPage: React.FC = () => {
     getMonthEntriesForEmployee,
     leaveRequests,
     liveScans,
+    adminSession,
     navigate,
     signOut,
   } = useApp();
@@ -81,7 +82,9 @@ export const EmployeePortalPage: React.FC = () => {
       {/* Clean Top Bar */}
       <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-6">
-          <BrandLogo variant="light" />
+          <button type="button" onClick={() => navigate('landing')} className="text-left">
+            <BrandLogo variant="light" />
+          </button>
           <span className="hidden sm:inline text-xs text-slate-500">
             Employee Dashboard · QR Scan &amp; Calendar
           </span>
@@ -97,14 +100,14 @@ export const EmployeePortalPage: React.FC = () => {
             onClick={signOut}
             className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap"
           >
-            Switch Account
+            Home / Sign Out
           </button>
           <button
             type="button"
-            onClick={() => navigate('admin-dashboard')}
+            onClick={() => navigate(adminSession ? 'admin-dashboard' : 'landing')}
             className="px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-container text-white text-xs font-semibold whitespace-nowrap"
           >
-            Admin Workspace
+            {adminSession ? 'Admin Workspace' : 'Admin Login'}
           </button>
         </div>
       </header>

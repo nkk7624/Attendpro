@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Administrator login credentials (salted PBKDF2 hash) saved in Firestore for persistent access to all employee panels.",
+      "type": "object",
+      "properties": {
+        "adminId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "passwordSalt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      },
+      "required": ["adminId", "name", "companyName", "passwordSalt", "passwordHash", "createdAt"]
+    },
+    "OrganizationSettings": {
+      "title": "OrganizationSettings",
+      "description": "Company configuration, IST timezone, and default week off schedule.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "adminName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "adminEmail": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "defaultWeekOffDays": { "type": "array" }
+      },
+      "required": ["companyName", "timezone", "adminName", "adminEmail", "defaultWeekOffDays"]
+    },
+    "EmployeeProfile": {
+      "title": "EmployeeProfile",
+      "description": "Employee profile, IST shift schedule, custom daily work hours, week off days, and leave balances.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "empCode": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[A-Za-z0-9_-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "initials": { "type": "string", "minLength": 1, "maxLength": 4 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "designation": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "joiningDate": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Active", "On Leave", "Inactive"] },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "shift": { "type": "string", "enum": ["Shift A", "Shift B", "Shift C", "Custom"] },
+        "shiftStart": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "shiftEnd": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "customWorkHours": { "type": "number" },
+        "weekOffDays": { "type": "array" },
+        "leaveBalances": { "type": "object" }
+      },
+      "required": [
+        "id",
+        "empCode",
+        "name",
+        "initials",
+        "email",
+        "phone",
+        "designation",
+        "department",
+        "location",
+        "joiningDate",
+        "status",
+        "shift",
+        "shiftStart",
+        "shiftEnd",
+        "customWorkHours",
+        "weekOffDays",
+        "leaveBalances"
+      ]
+    },
+    "DailyAttendanceEntry": {
+      "title": "DailyAttendanceEntry",
+      "description": "Single-day IST attendance status, In/Out times, worked hours, and overtime hours.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "status": { "type": "string", "enum": ["Present", "Absent", "Week Off", "Leave"] },
+        "shift": { "type": "string", "enum": ["Shift A", "Shift B", "Shift C", "Custom"] },
+        "targetHours": { "type": "number" },
+        "checkIn": { "type": "string", "maxLength": 10 },
+        "checkOut": { "type": "string", "maxLength": 10 },
+        "workedHours": { "type": "number" },
+        "otHours": { "type": "number" },
+        "otManualOverride": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "empCode", "date", "status", "shift", "targetHours", "workedHours", "otHours"]
+    },
+    "LeaveRequestItem": {
+      "title": "LeaveRequestItem",
+      "description": "Employee leave records and admin approval decisions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "empName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "leaveType": { "type": "string", "enum": ["Paid Leave", "Sick Leave", "Casual Leave"] },
+        "startDate": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "endDate": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "days": { "type": "number" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Declined"] },
+        "appliedOn": { "type": "string", "minLength": 1, "maxLength": 20 }
+      },
+      "required": ["id", "empCode", "empName", "department", "leaveType", "startDate", "endDate", "days", "reason", "status", "appliedOn"]
+    },
+    "QrStation": {
+      "title": "QrStation",
+      "description": "Printable QR code station registered by Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 20 }
+      },
+      "required": ["id", "code", "label", "location", "createdAt"]
+    },
+    "LiveScanEvent": {
+      "title": "LiveScanEvent",
+      "description": "Real-time employee QR scan Clock In / Clock Out event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "empName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shift": { "type": "string", "enum": ["Shift A", "Shift B", "Shift C", "Custom"] },
+        "action": { "type": "string", "enum": ["Clock In", "Clock Out"] },
+        "time24Ist": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "stationLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workedHours": { "type": "number" },
+        "otHours": { "type": "number" }
+      },
+      "required": ["id", "empCode", "empName", "department", "shift", "action", "time24Ist", "date", "stationLabel"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Stores saved Admin ID and salted password hash credentials."
+    },
+    "/orgSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/OrganizationSettings" },
+      "description": "Stores organization-wide shift defaults and company name."
+    },
+    "/employees/{empId}": {
+      "schema": { "$ref": "#/entities/EmployeeProfile" },
+      "description": "Employee roster with shift timings, custom daily work hours, and leave balances."
+    },
+    "/attendance/{entryId}": {
+      "schema": { "$ref": "#/entities/DailyAttendanceEntry" },
+      "description": "Daily attendance entries including QR In/Out times, worked hours, and overtime."
+    },
+    "/leaveRequests/{leaveId}": {
+      "schema": { "$ref": "#/entities/LeaveRequestItem" },
+      "description": "Employee leave requests and approvals."
+    },
+    "/qrStations/{stationId}": {
+      "schema": { "$ref": "#/entities/QrStation" },
+      "description": "Printable QR code station definitions."
+    },
+    "/liveScans/{scanId}": {
+      "schema": { "$ref": "#/entities/LiveScanEvent" },
+      "description": "Real-time employee QR check-in and check-out event stream."
+    }
+  }
+}
