@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&amp;family=Manrope:wght@200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"error":"#ba1a1a","surface-dim":"#cbdbf5","on-tertiary-fixed":"#131b2e","surface-container":"#e5eeff","secondary":"#0051d5","on-background":"#0b1c30","surface-container-low":"#eff4ff","surface":"#f8f9ff","on-error-container":"#93000a","background":"#f8f9ff","primary-fixed":"#d8e3fb","surface-variant":"#d3e4fe","outline":"#75777d","surface-bright":"#f8f9ff","primary-fixed-dim":"#bcc7de","inverse-surface":"#213145","tertiary-fixed-dim":"#bec6e0","on-secondary-fixed-variant":"#003ea8","secondary-container":"#316bf3","inverse-primary":"#bcc7de","inverse-on-surface":"#eaf1ff","on-surface":"#0b1c30","surface-container-lowest":"#ffffff","secondary-fixed":"#dbe1ff","surface-container-highest":"#d3e4fe","on-surface-variant":"#45474c","primary":"#091426","on-error":"#ffffff","primary-container":"#1e293b","error-container":"#ffdad6","on-secondary-container":"#fefcff","outline-variant":"#c5c6cd","surface-container-high":"#dce9ff","surface-tint":"#545f73","on-secondary":"#ffffff","on-secondary-fixed":"#00174b","on-primary-fixed-variant":"#3c475a","on-tertiary-container":"#888fa7","on-tertiary-fixed-variant":"#3f465c","secondary-fixed-dim":"#b4c5ff","on-primary-container":"#8590a6","tertiary-container":"#20283c","on-tertiary":"#ffffff","tertiary":"#0b1426","tertiary-fixed":"#dae2fd","on-primary-fixed":"#111c2d","on-primary":"#ffffff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-xl":"1.5rem","space-xs":"0.25rem","space-md":"0.75rem","margin-lg":"2rem","space-lg":"1rem","margin":"1rem","margin-md":"1.5rem","gutter-lg":"1.5rem","gutter":"1rem","space-sm":"0.5rem"},"fontFamily":{"label-md":["Hanken Grotesk"],"body-lg":["Hanken Grotesk"],"headline-xl-mobile":["Manrope"],"body-md":["Hanken Grotesk"],"headline-xl":["Manrope"],"headline-sm":["Manrope"],"headline-md":["Manrope"],"label-sm":["Hanken Grotesk"],"headline-lg":["Manrope"],"label-lg":["Hanken Grotesk"],"body-sm":["Hanken Grotesk"]},"fontSize":{"label-md":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.02em","fontWeight":"500"}],"body-lg":["1rem",{"lineHeight":"1.5rem","fontWeight":"400"}],"headline-xl-mobile":["1.75rem",{"lineHeight":"2.25rem","letterSpacing":"-0.02em","fontWeight":"700"}],"body-md":["0.875rem",{"lineHeight":"1.25rem","fontWeight":"400"}],"headline-xl":["2rem",{"lineHeight":"2.5rem","letterSpacing":"-0.025em","fontWeight":"700"}],"headline-sm":["1.125rem",{"lineHeight":"1.5rem","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-md":["1.25rem",{"lineHeight":"1.75rem","letterSpacing":"-0.015em","fontWeight":"600"}],"label-sm":["0.6875rem",{"lineHeight":"0.875rem","letterSpacing":"0.04em","fontWeight":"600"}],"headline-lg":["1.5rem",{"lineHeight":"2rem","letterSpacing":"-0.02em","fontWeight":"600"}],"label-lg":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0.01em","fontWeight":"600"}],"body-sm":["0.75rem",{"lineHeight":"1rem","fontWeight":"400"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 w-full px-gutter-lg flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-xl"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center"><span class="material-symbols-outlined text-on-secondary text-[20px]">schedule</span></div><span class="font-headline-sm text-headline-sm text-primary tracking-tight">AttendPro</span></div><nav class="hidden lg:flex items-center gap-space-xs" data-active-classes="bg-primary text-on-primary font-label-lg text-label-lg rounded-lg"><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="dashboard" href="#">Dashboard</a><a aria-current="page" class="px-space-md py-space-xs transition-all bg-primary text-on-primary font-label-lg text-label-lg rounded-lg" data-path="my-attendance-calendar" href="#">My Attendance &amp; Calendar</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="shifts-schedule" href="#">Shifts &amp; Schedule</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="leave-requests" href="#">Leave Requests</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="announcements" href="#">Announcements</a></nav></div><div class="flex items-center gap-space-md"><div class="hidden md:flex items-center gap-space-md px-space-md py-1.5 rounded-full bg-surface-container-low"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary"></span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase">UTC</span><span class="font-label-sm text-label-sm text-on-surface font-semibold">14:32</span></div><div class="w-px h-3.5 bg-surface-container-highest"></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary-container"></span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Local (SFO)</span><span class="font-label-sm text-label-sm text-on-surface font-semibold">07:32 AM</span></div></div><div class="relative flex items-center"><button class="w-9 h-9 flex items-center justify-center rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span></button><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary ring-2 ring-surface"></span></div><div class="flex items-center gap-space-sm pl-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden xl:flex flex-col text-left"><span class="font-label-md text-label-md text-on-surface font-semibold leading-tight">Marcus Vance</span><span class="font-body-sm text-body-sm text-on-surface-variant leading-tight">L2 Support Specialist</span></div><span class="material-symbols-outlined text-on-surface-variant text-[18px] cursor-pointer">arrow_drop_down</span></div></div></div></header><main class="w-full pt-16 bg-surface min-h-[calc(100vh-4rem)]"><div class="flex flex-col w-full">
+<!-- Operational Sub-Header Bar -->
+<section class="w-full bg-surface-container-lowest px-gutter-lg py-space-lg shadow-sm">
+<div class="max-w-[1720px] mx-auto flex flex-col xl:flex-row items-start xl:items-center justify-between gap-space-lg">
+<!-- Title & Context -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-space-sm">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+            Employee Self-Service • EMP-88219
+          </span>
+<span class="text-on-surface-variant font-body-sm text-body-sm">• Shift Alpha Standard (08:00 - 17:00 PST)</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">My Attendance Calendar &amp; Timesheets</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Personal attendance records, shift compliance, biometric timestamps, and monthly working hour totals.</p>
+</div>
+<!-- Temporal Controls & Primary Action -->
+<div class="flex flex-wrap items-center gap-space-md w-full xl:w-auto justify-between xl:justify-end">
+<!-- Month Navigator -->
+<div class="flex items-center bg-surface-container-low rounded-xl p-1 shadow-sm">
+<button aria-label="Previous Month" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<div class="flex items-center gap-2 px-space-md">
+<span class="material-symbols-outlined text-secondary text-[18px]">calendar_month</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">October 2024</span>
+</div>
+<button aria-label="Next Month" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+<button class="ml-1 px-3 py-1 bg-surface-container-lowest text-on-surface rounded-lg font-label-md text-label-md font-semibold hover:bg-surface-container-high transition-colors shadow-sm" type="button">
+            Today
+          </button>
+</div>
+<!-- View Mode Toggle -->
+<div class="inline-flex p-1 bg-surface-container-low rounded-xl text-on-surface-variant font-label-md text-label-md">
+<button class="flex items-center gap-1.5 px-3 py-1.5 bg-surface-container-lowest text-secondary rounded-lg font-semibold shadow-sm transition-all" id="toggleGridBtn" type="button">
+<span class="material-symbols-outlined text-[16px]">calendar_view_month</span>
+            Month Grid
+          </button>
+<button class="flex items-center gap-1.5 px-3 py-1.5 text-on-surface-variant hover:text-on-surface rounded-lg font-medium transition-all" id="toggleListBtn" type="button">
+<span class="material-symbols-outlined text-[16px]">view_timeline</span>
+            Timesheet List View
+          </button>
+</div>
+<!-- Export CTA -->
+<div class="relative group">
+<button class="flex items-center gap-2 px-space-md py-2 bg-primary text-on-primary rounded-xl font-label-lg text-label-lg font-semibold hover:bg-primary-container transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">file_download</span>
+<span>Export Personal Timesheet</span>
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+</button>
+<!-- Quick Export Popover Menu -->
+<div class="absolute right-0 mt-1 w-56 bg-surface-container-lowest rounded-xl shadow-xl p-1.5 hidden group-hover:block group-focus-within:block z-30">
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface hover:bg-surface-container-high text-body-sm font-body-sm transition-colors" href="#export-pdf">
+<span class="flex items-center gap-2"><span class="material-symbols-outlined text-error text-[18px]">picture_as_pdf</span> PDF Statement (.pdf)</span>
+<span class="text-on-surface-variant font-label-sm text-label-sm font-mono">Formal</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2 rounded-lg text-on-surface hover:bg-surface-container-high text-body-sm font-body-sm transition-colors" href="#export-csv">
+<span class="flex items-center gap-2"><span class="material-symbols-outlined text-secondary text-[18px]">table_chart</span> Biometric Audit (.csv)</span>
+<span class="text-on-surface-variant font-label-sm text-label-sm font-mono">Raw</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+<!-- Filter Multi-Chips Row -->
+<div class="max-w-[1720px] mx-auto mt-space-lg flex items-center justify-between flex-wrap gap-space-sm pt-space-md bg-surface-container-low/40 rounded-xl px-space-md">
+<div class="flex items-center gap-2 flex-wrap py-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider pr-1">Filter View:</span>
+<button class="px-3 py-1 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold transition-all" type="button">All Days (31)</button>
+<button class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-sm" type="button">
+<span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+          Present (18)
+        </button>
+<button class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-sm" type="button">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+          Weekend (8)
+        </button>
+<button class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-sm" type="button">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+          Rest / Break
+        </button>
+<button class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-sm" type="button">
+<span class="w-2 h-2 rounded-full bg-[#8b5cf6]"></span>
+          Approved Leave (1)
+        </button>
+<button class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-sm" type="button">
+<span class="w-2 h-2 rounded-full bg-[#f59e0b]"></span>
+          Late (0)
+        </button>
+<button class="px-3 py-1 rounded-lg bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-sm" type="button">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+          Holiday (1)
+        </button>
+</div>
+<!-- Biometric Device Sync status indicator -->
+<div class="hidden md:flex items-center gap-2 py-1 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-[#10b981]">sensors</span>
+<span>Biometric Sync: Reader 04 (HQ-South) • Refreshed 3m ago</span>
+</div>
+</div>
+</section>
+<!-- Main Work Canvas -->
+<div class="max-w-[1720px] w-full mx-auto px-gutter-lg py-space-xl flex flex-col gap-space-xl">
+<!-- Top Analytical Cards - Monthly Hours & Compliance Status -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<!-- Card 1: Scheduled -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 w-1 h-full bg-secondary"></div>
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Scheduled Target</span>
+<span class="material-symbols-outlined text-secondary text-[22px]">calendar_today</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-primary font-bold">168.0</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">hrs</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">21 standard billable shift units (8.0h/day)</p>
+</div>
+<div class="mt-space-md pt-space-sm bg-surface-container-low/50 rounded-lg p-2 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Target Payout Period</span>
+<span class="font-semibold text-on-surface">Oct 01 - Oct 31</span>
+</div>
+</div>
+<!-- Card 2: Actual Logged -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 w-1 h-full bg-[#10b981]"></div>
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Actual Logged Work</span>
+<span class="material-symbols-outlined text-[#10b981] text-[22px]">timer</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-[#0b1c30] font-bold">148.5</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">hrs</span>
+</div>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full mt-2 overflow-hidden">
+<div class="bg-[#10b981] h-full rounded-full" style="width: 88.4%;"></div>
+</div>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="text-[#065f46] font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">check_circle</span> 88.4% of monthly total
+          </span>
+<span class="font-mono text-on-surface">19.5h Remaining</span>
+</div>
+</div>
+<!-- Card 3: Attendance Rate -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 w-1 h-full bg-secondary-container"></div>
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Shift Compliance Rate</span>
+<span class="material-symbols-outlined text-secondary-container text-[22px]">verified_user</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-primary font-bold">100%</span>
+<span class="px-2 py-0.5 rounded-lg bg-surface-container text-[#0051d5] font-label-sm text-label-sm font-bold">Punctual</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">0 unexcused tardies • 0 absent instances</p>
+</div>
+<div class="mt-space-md pt-space-sm bg-surface-container-low/50 rounded-lg p-2 flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span>Grace Margin Used</span>
+<span class="font-semibold text-[#065f46]">0m / 45m allowable</span>
+</div>
+</div>
+<!-- Card 4: Overtime -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 w-1 h-full bg-[#f59e0b]"></div>
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Overtime Accumulated</span>
+<span class="material-symbols-outlined text-[#f59e0b] text-[22px]">more_time</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl text-primary font-bold">+4.5</span>
+<span class="font-label-lg text-label-lg text-on-surface-variant">hrs OT</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Calculated at 1.5x Base Shift Rate</p>
+</div>
+<div class="mt-space-md pt-space-sm flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm">
+<span class="px-2 py-0.5 bg-[#fef3c7] text-[#92400e] rounded-lg font-semibold">Payroll Ready</span>
+<span class="text-on-surface font-semibold">$198.45 Ext.</span>
+</div>
+</div>
+</div>
+<!-- Active In-Progress Banner (for Today: Oct 24) -->
+<div class="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-xl p-space-lg shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md relative overflow-hidden">
+<div class="flex items-center gap-space-lg z-10">
+<div class="relative flex items-center justify-center">
+<div class="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center text-on-secondary shadow-inner">
+<span class="material-symbols-outlined text-[26px]">badge</span>
+</div>
+<span class="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary-fixed opacity-75"></span>
+<span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-secondary-fixed"></span>
+</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm font-semibold tracking-tight">Today's Shift: Active &amp; Verified</span>
+<span class="px-2 py-0.5 bg-secondary rounded-full font-label-sm text-label-sm uppercase tracking-wide">Punched In</span>
+</div>
+<p class="font-body-sm text-body-sm text-primary-fixed-dim mt-0.5">Biometric Badge In: <strong class="text-on-primary font-mono">07:54 AM</strong> • Location: SFO Terminal Gate B Hub • IP: 10.240.18.22</p>
+</div>
+</div>
+<!-- Live Shift Timer Counter -->
+<div class="flex items-center gap-space-lg z-10 w-full md:w-auto justify-between md:justify-end">
+<div class="flex flex-col items-end">
+<span class="font-label-sm text-label-sm text-primary-fixed-dim uppercase tracking-wider">Live Elapsed Session</span>
+<span class="font-headline-lg text-headline-lg font-mono tracking-tight text-on-secondary-container">02h 32m 14s</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3.5 py-2 bg-surface-container-lowest/15 hover:bg-surface-container-lowest/25 text-on-primary rounded-xl font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">coffee</span>
+            Start Break
+          </button>
+<button class="px-4 py-2 bg-error hover:bg-error/90 text-on-error rounded-xl font-label-md text-label-md font-semibold transition-colors shadow-sm flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">logout</span>
+            Punch Out
+          </button>
+</div>
+</div>
+<!-- Decorative subtle line vector pattern -->
+<div class="absolute right-0 bottom-0 top-0 opacity-10 pointer-events-none">
+<svg fill="none" height="96" viewbox="0 0 320 96" width="320" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 48H120L140 12L160 84L180 32L200 60L215 48H320" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"></path>
+</svg>
+</div>
+</div>
+<!-- MAIN CALENDAR CONTAINER (High Density Grid) -->
+<div class="w-full bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+<!-- Calendar Grid Weekday Header -->
+<div class="grid grid-cols-7 bg-surface-container-low text-on-surface-variant font-label-lg text-label-lg font-semibold py-3 text-center">
+<div>Mon</div>
+<div>Tue</div>
+<div>Wed</div>
+<div>Thu</div>
+<div>Fri</div>
+<div class="text-on-surface-variant/70">Sat</div>
+<div class="text-on-surface-variant/70">Sun</div>
+</div>
+<!-- 7x5 Interactive Grid Cells -->
+<div class="grid grid-cols-7 gap-[1px] bg-surface-container-high/60">
+<!-- ROW 1 -->
+<!-- Sep 30 (Prev Month Lead-in) -->
+<div class="bg-surface-container-lowest/50 p-2.5 min-h-[140px] flex flex-col justify-between opacity-45">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface-variant font-mono">30</span>
+<span class="text-[10px] font-label-sm text-on-surface-variant uppercase">Sep</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-body-sm font-body-sm text-on-surface-variant">Prev Period</span>
+</div>
+<div class="text-[11px] text-on-surface-variant/60 font-mono truncate">Logged: 8h 00m</div>
+</div>
+<!-- Oct 01 (Tue) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors group">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">01</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:58</span>
+<span>Out: 17:02</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 04m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 02 (Wed) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors group">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">02</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 08:01</span>
+<span>Out: 17:00</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 00m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 03 (Thu) - with Overtime -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors group">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">03</span>
+<span class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+              +45m OT
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:55</span>
+<span>Out: 17:45</span>
+</div>
+<span class="text-[11px] font-label-md text-[#92400e] font-semibold">8h 45m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono text-[#92400e] font-medium">Vol Approved</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 04 (Fri) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors group">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">04</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:52</span>
+<span>Out: 17:05</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 13m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 05 (Sat - Rest Day) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">05</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- Oct 06 (Sun - Rest Day) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">06</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- ROW 2 -->
+<!-- Oct 07 (Mon) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">07</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:56</span>
+<span>Out: 17:01</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 05m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 08 (Tue) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">08</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:59</span>
+<span>Out: 17:08</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 09m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 09 (Wed) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">09</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 08:00</span>
+<span>Out: 17:00</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 00m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 10 (Thu) - with Overtime -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">10</span>
+<span class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+              +1h 15m OT
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:45</span>
+<span>Out: 18:15</span>
+</div>
+<span class="text-[11px] font-label-md text-[#92400e] font-semibold">9h 15m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono text-[#92400e]">EOD Release Shift</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 11 (Fri) - Missed punch resolved -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">11</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-secondary font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">build</span> Corrected
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:55</span>
+<span class="text-secondary font-bold">Out: 17:00*</span>
+</div>
+<span class="text-[11px] font-label-md text-on-surface font-semibold">8h 05m adjusted</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Approved HR</span>
+<span class="material-symbols-outlined text-[14px] text-secondary">check_circle</span>
+</div>
+</div>
+<!-- Oct 12 (Sat) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">12</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- Oct 13 (Sun) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">13</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- ROW 3 -->
+<!-- Oct 14 (Mon - Holiday / Approved PTO) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between bg-gradient-to-br from-[#f5f3ff] via-surface-container-lowest to-surface-container-lowest">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">14</span>
+<span class="px-1.5 py-0.5 rounded bg-[#f5f3ff] text-[#5b21b6] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#8b5cf6]"></span> Approved PTO
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-[#f5f3ff] rounded-lg p-2 text-[#5b21b6] flex flex-col">
+<span class="text-[11px] font-label-md font-bold">Federal Holiday</span>
+<span class="text-[10px] opacity-80">Indigenous Peoples' Day</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-[#5b21b6]">
+<span class="font-mono">8.0 hrs Credited</span>
+<span class="material-symbols-outlined text-[14px]">event_available</span>
+</div>
+</div>
+<!-- Oct 15 (Tue) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">15</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:54</span>
+<span>Out: 17:03</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 09m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 16 (Wed) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">16</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 08:00</span>
+<span>Out: 17:02</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 02m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 17 (Thu) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">17</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:58</span>
+<span>Out: 17:00</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 02m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 18 (Fri) - with Overtime -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">18</span>
+<span class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+              +1h 00m OT
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:50</span>
+<span>Out: 18:00</span>
+</div>
+<span class="text-[11px] font-label-md text-[#92400e] font-semibold">9h 10m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono text-[#92400e]">System Patch Handover</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 19 (Sat) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">19</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- Oct 20 (Sun) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">20</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- ROW 4 -->
+<!-- Oct 21 (Mon) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">21</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:57</span>
+<span>Out: 17:05</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 08m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 22 (Tue) -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">22</span>
+<span class="px-1.5 py-0.5 rounded bg-[#ecfdf5] text-[#065f46] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span> Present
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:59</span>
+<span>Out: 17:01</span>
+</div>
+<span class="text-[11px] font-label-md text-[#065f46] font-semibold">8h 02m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Shift Alpha</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 23 (Wed) - with Overtime -->
+<div class="bg-surface-container-lowest p-2.5 min-h-[140px] flex flex-col justify-between hover:bg-surface-container-low/40 transition-colors">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-primary">23</span>
+<span class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#92400e] font-label-sm text-[11px] font-semibold flex items-center gap-1">
+              +1h 30m OT
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-low rounded-lg p-1.5 text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono text-on-surface">
+<span>In: 07:45</span>
+<span>Out: 18:30</span>
+</div>
+<span class="text-[11px] font-label-md text-[#92400e] font-semibold">9h 45m logged</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono text-[#92400e]">Late Incident Escalation</span>
+<span class="material-symbols-outlined text-[14px] text-[#10b981]">verified</span>
+</div>
+</div>
+<!-- Oct 24 (TODAY) - Prominently highlighted -->
+<div class="bg-secondary-fixed/20 p-2.5 min-h-[140px] flex flex-col justify-between relative shadow-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm font-bold text-secondary">24</span>
+<span class="px-1.5 py-0.2 bg-secondary text-on-secondary rounded text-[9px] font-bold uppercase tracking-wider">Today</span>
+</div>
+<span class="px-1.5 py-0.5 rounded bg-secondary text-on-secondary font-label-sm text-[11px] font-semibold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-lowest animate-pulse"></span> Active
+            </span>
+</div>
+<div class="flex flex-col gap-1 my-1">
+<div class="bg-surface-container-lowest rounded-lg p-1.5 shadow-sm text-on-surface flex flex-col gap-0.5">
+<div class="flex items-center justify-between text-[11px] font-mono">
+<span class="font-bold text-secondary">In: 07:54 AM</span>
+<span class="text-on-surface-variant italic">Out: ——</span>
+</div>
+<div class="flex items-center justify-between mt-0.5">
+<span class="text-[11px] font-label-md text-secondary font-bold">02h 32m in progress</span>
+<span class="w-2 h-2 rounded-full bg-[#10b981]"></span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant font-mono">
+<span>Sched: 08:00 - 17:00</span>
+<span class="text-secondary font-bold">Shift Alpha</span>
+</div>
+</div>
+<!-- Oct 25 (Fri - Planned Future) -->
+<div class="bg-surface-container-low/40 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">25</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-[11px]">Rostered</span>
+</div>
+<div class="my-auto py-1">
+<div class="bg-surface-container-lowest/80 rounded-lg p-1.5 text-on-surface-variant flex flex-col gap-0.5">
+<span class="text-[11px] font-label-md font-semibold text-on-surface">Alpha (08:00 - 17:00)</span>
+<span class="text-[10px] font-mono">Standard 8.0h Shift</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Unpunched</span>
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+</div>
+</div>
+<!-- Oct 26 (Sat) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">26</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- Oct 27 (Sun) -->
+<div class="bg-surface-container-low/30 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">27</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px]">Rest</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-[11px] font-label-sm text-on-surface-variant uppercase tracking-wider">Scheduled Weekend</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- ROW 5 -->
+<!-- Oct 28 (Mon) -->
+<div class="bg-surface-container-low/40 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">28</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-[11px]">Rostered</span>
+</div>
+<div class="my-auto py-1">
+<div class="bg-surface-container-lowest/80 rounded-lg p-1.5 text-on-surface-variant flex flex-col gap-0.5">
+<span class="text-[11px] font-label-md font-semibold text-on-surface">Alpha (08:00 - 17:00)</span>
+<span class="text-[10px] font-mono">Standard 8.0h Shift</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Unpunched</span>
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+</div>
+</div>
+<!-- Oct 29 (Tue) -->
+<div class="bg-surface-container-low/40 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">29</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-[11px]">Rostered</span>
+</div>
+<div class="my-auto py-1">
+<div class="bg-surface-container-lowest/80 rounded-lg p-1.5 text-on-surface-variant flex flex-col gap-0.5">
+<span class="text-[11px] font-label-md font-semibold text-on-surface">Alpha (08:00 - 17:00)</span>
+<span class="text-[10px] font-mono">Standard 8.0h Shift</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Unpunched</span>
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+</div>
+</div>
+<!-- Oct 30 (Wed) -->
+<div class="bg-surface-container-low/40 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">30</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-[11px]">Rostered</span>
+</div>
+<div class="my-auto py-1">
+<div class="bg-surface-container-lowest/80 rounded-lg p-1.5 text-on-surface-variant flex flex-col gap-0.5">
+<span class="text-[11px] font-label-md font-semibold text-on-surface">Alpha (08:00 - 17:00)</span>
+<span class="text-[10px] font-mono">Standard 8.0h Shift</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Unpunched</span>
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+</div>
+</div>
+<!-- Oct 31 (Thu) -->
+<div class="bg-surface-container-low/40 p-2.5 min-h-[140px] flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface-variant">31</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface font-label-sm text-[11px]">Rostered</span>
+</div>
+<div class="my-auto py-1">
+<div class="bg-surface-container-lowest/80 rounded-lg p-1.5 text-on-surface-variant flex flex-col gap-0.5">
+<span class="text-[11px] font-label-md font-semibold text-on-surface">Alpha (08:00 - 17:00)</span>
+<span class="text-[10px] font-mono">Standard 8.0h Shift</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[10px] text-on-surface-variant">
+<span class="font-mono">Unpunched</span>
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+</div>
+</div>
+<!-- Nov 01 (Next Month Lead-out) -->
+<div class="bg-surface-container-lowest/50 p-2.5 min-h-[140px] flex flex-col justify-between opacity-45">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface-variant font-mono">01</span>
+<span class="text-[10px] font-label-sm text-on-surface-variant uppercase">Nov</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-body-sm font-body-sm text-on-surface-variant">Next Cycle</span>
+</div>
+<div class="text-[11px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- Nov 02 (Sat) -->
+<div class="bg-surface-container-lowest/50 p-2.5 min-h-[140px] flex flex-col justify-between opacity-45">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface-variant font-mono">02</span>
+<span class="text-[10px] font-label-sm text-on-surface-variant uppercase">Nov</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-body-sm font-body-sm text-on-surface-variant">Next Cycle</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+<!-- Nov 03 (Sun) -->
+<div class="bg-surface-container-lowest/50 p-2.5 min-h-[140px] flex flex-col justify-between opacity-45">
+<div class="flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface-variant font-mono">03</span>
+<span class="text-[10px] font-label-sm text-on-surface-variant uppercase">Nov</span>
+</div>
+<div class="my-auto text-center py-2">
+<span class="text-body-sm font-body-sm text-on-surface-variant">Next Cycle</span>
+</div>
+<div class="text-[10px] text-on-surface-variant/60 font-mono text-right">——</div>
+</div>
+</div>
+<!-- Calendar Bottom Legend Bar -->
+<div class="p-space-md bg-surface-container-low flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-lg flex-wrap">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Legend:</span>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>
+<span class="font-label-md text-label-md text-on-surface">Present / On-Time</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span>
+<span class="font-label-md text-label-md text-on-surface">Grace Period / Overtime</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary"></span>
+<span class="font-label-md text-label-md text-on-surface">In Progress (Active Session)</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-[#8b5cf6]"></span>
+<span class="font-label-md text-label-md text-on-surface">Approved Leave / PTO / Holiday</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-outline"></span>
+<span class="font-label-md text-label-md text-on-surface">Weekend / Scheduled Off</span>
+</div>
+</div>
+<div class="flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">info</span>
+<span>Shifts lock for monthly payroll cut-off on <strong class="text-on-surface">Oct 31, 23:59 PST</strong></span>
+</div>
+</div>
+</div>
+<!-- Timesheet Correction Requests & Audit Log Section -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-space-lg">
+<!-- Table: Correction Requests (Span 2) -->
+<div class="lg:col-span-2 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex flex-col">
+<h2 class="font-headline-md text-headline-md text-primary font-semibold">Timesheet Correction Requests</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Historical audit log of punch discrepancies and manual adjustments for October 2024.</p>
+</div>
+<button class="px-3 py-1.5 bg-surface-container-low text-secondary hover:bg-surface-container-high rounded-lg font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">add_circle</span>
+            New Adjustment Request
+          </button>
+</div>
+<!-- Clean Responsive Data Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-2.5 px-3 rounded-l-lg">Incident Date</th>
+<th class="py-2.5 px-3">Type</th>
+<th class="py-2.5 px-3">Reason / Operational Justification</th>
+<th class="py-2.5 px-3">Reviewer Status</th>
+<th class="py-2.5 px-3 rounded-r-lg text-right">Adjustment</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-low font-body-md text-body-md">
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-3 px-3 font-mono font-medium text-primary">Oct 11, 2024</td>
+<td class="py-3 px-3">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface font-semibold">Missed Punch Out</span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant text-body-sm">
+                  Field outage at Gateway SFO; biometric terminal power interrupted during shift conclusion.
+                </td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ecfdf5] text-[#065f46] font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">check</span> Approved by Sarah Jenkins (HR)
+                  </span>
+</td>
+<td class="py-3 px-3 text-right font-mono text-secondary font-semibold">+8h 05m Recalculated</td>
+</tr>
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-3 px-3 font-mono font-medium text-primary">Oct 03, 2024</td>
+<td class="py-3 px-3">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface font-semibold">Overtime Authorization</span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant text-body-sm">
+                  L2 emergency surge coverage for enterprise client SLA ticket escalation #90211.
+                </td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ecfdf5] text-[#065f46] font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">check</span> Approved by David Ross (Ops Lead)
+                  </span>
+</td>
+<td class="py-3 px-3 text-right font-mono text-[#92400e] font-semibold">+45m (1.5x Rate)</td>
+</tr>
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-3 px-3 font-mono font-medium text-primary">Sep 24, 2024</td>
+<td class="py-3 px-3">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface font-semibold">Badge Re-scan</span>
+</td>
+<td class="py-3 px-3 text-on-surface-variant text-body-sm">
+                  RFID reader collision error at North Entrance. In-time matched turnstile logs.
+                </td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ecfdf5] text-[#065f46] font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">verified</span> Auto-Verified via Gate Security
+                  </span>
+</td>
+<td class="py-3 px-3 text-right font-mono text-on-surface-variant font-semibold">Normalized</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Quick Compliance Policy & Help Card -->
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center gap-2 text-primary">
+<span class="material-symbols-outlined text-secondary text-[24px]">policy</span>
+<h3 class="font-headline-sm text-headline-sm font-semibold">Workforce Policies &amp; Grace Windows</h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Standard guidelines governing attendance, break duration, and discrepancy resolutions.
+          </p>
+<div class="flex flex-col gap-space-sm mt-space-sm">
+<div class="bg-surface-container-low/70 rounded-xl p-3 flex items-start gap-3">
+<span class="material-symbols-outlined text-[#10b981] text-[20px] mt-0.5">timelapse</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Grace Period Allowance</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Up to 7 minutes post-scheduled start time is logged as on-time compliance without penalty.</span>
+</div>
+</div>
+<div class="bg-surface-container-low/70 rounded-xl p-3 flex items-start gap-3">
+<span class="material-symbols-outlined text-secondary text-[20px] mt-0.5">schedule_send</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Correction Window Deadline</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Punch corrections must be submitted within 72 hours of the shift end for current payroll ingestion.</span>
+</div>
+</div>
+<div class="bg-surface-container-low/70 rounded-xl p-3 flex items-start gap-3">
+<span class="material-symbols-outlined text-secondary-container text-[20px] mt-0.5">free_cancellation</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">PTO Accrual Rate</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">+6.67 hours accrued per full month worked with &gt;95% shift compliance rate.</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-space-md pt-space-md flex items-center justify-between">
+<a class="text-secondary font-label-md text-label-md font-semibold hover:underline flex items-center gap-1" href="#help-desk">
+<span>Read Employee Handbook • Section 4</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</a>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">Rev 2024.3</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Interactive Toggle micro-script -->
+<script>
+    (function() {
+      const gridBtn = document.getElementById('toggleGridBtn');
+      const listBtn = document.getElementById('toggleListBtn');
+      
+      if(gridBtn && listBtn) {
+        listBtn.addEventListener('click', function() {
+          listBtn.classList.add('bg-surface-container-lowest', 'text-secondary', 'font-semibold', 'shadow-sm');
+          listBtn.classList.remove('text-on-surface-variant', 'font-medium');
+          gridBtn.classList.remove('bg-surface-container-lowest', 'text-secondary', 'shadow-sm');
+          gridBtn.classList.add('text-on-surface-variant', 'font-medium');
+        });
+        
+        gridBtn.addEventListener('click', function() {
+          gridBtn.classList.add('bg-surface-container-lowest', 'text-secondary', 'font-semibold', 'shadow-sm');
+          gridBtn.classList.remove('text-on-surface-variant', 'font-medium');
+          listBtn.classList.remove('bg-surface-container-lowest', 'text-secondary', 'shadow-sm');
+          listBtn.classList.add('text-on-surface-variant', 'font-medium');
+        });
+      }
+    })();
+  </script>
+</div></main><footer class="w-full bg-surface-container-low py-space-xl shadow-[0_-1px_8px_rgba(0,0,0,0.02)]"><div class="w-full px-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><span class="font-headline-sm text-headline-sm text-primary tracking-tight">AttendPro</span><span class="font-body-sm text-body-sm text-on-surface-variant">• Enterprise Workforce Systems v4.12.0</span></div><div class="flex items-center gap-space-lg"><span class="font-body-sm text-body-sm text-on-surface-variant">Operational Portal — Synchronized System</span><div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary"></span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">All Systems Online</span></div></div></div></footer></body></html>

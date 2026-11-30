@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&amp;family=Manrope:wght@200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"error":"#ba1a1a","surface-dim":"#cbdbf5","on-tertiary-fixed":"#131b2e","surface-container":"#e5eeff","secondary":"#0051d5","on-background":"#0b1c30","surface-container-low":"#eff4ff","surface":"#f8f9ff","on-error-container":"#93000a","background":"#f8f9ff","primary-fixed":"#d8e3fb","surface-variant":"#d3e4fe","outline":"#75777d","surface-bright":"#f8f9ff","primary-fixed-dim":"#bcc7de","inverse-surface":"#213145","tertiary-fixed-dim":"#bec6e0","on-secondary-fixed-variant":"#003ea8","secondary-container":"#316bf3","inverse-primary":"#bcc7de","inverse-on-surface":"#eaf1ff","on-surface":"#0b1c30","surface-container-lowest":"#ffffff","secondary-fixed":"#dbe1ff","surface-container-highest":"#d3e4fe","on-surface-variant":"#45474c","primary":"#091426","on-error":"#ffffff","primary-container":"#1e293b","error-container":"#ffdad6","on-secondary-container":"#fefcff","outline-variant":"#c5c6cd","surface-container-high":"#dce9ff","surface-tint":"#545f73","on-secondary":"#ffffff","on-secondary-fixed":"#00174b","on-primary-fixed-variant":"#3c475a","on-tertiary-container":"#888fa7","on-tertiary-fixed-variant":"#3f465c","secondary-fixed-dim":"#b4c5ff","on-primary-container":"#8590a6","tertiary-container":"#20283c","on-tertiary":"#ffffff","tertiary":"#0b1426","tertiary-fixed":"#dae2fd","on-primary-fixed":"#111c2d","on-primary":"#ffffff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-xl":"1.5rem","space-xs":"0.25rem","space-md":"0.75rem","margin-lg":"2rem","space-lg":"1rem","margin":"1rem","margin-md":"1.5rem","gutter-lg":"1.5rem","gutter":"1rem","space-sm":"0.5rem"},"fontFamily":{"label-md":["Hanken Grotesk"],"body-lg":["Hanken Grotesk"],"headline-xl-mobile":["Manrope"],"body-md":["Hanken Grotesk"],"headline-xl":["Manrope"],"headline-sm":["Manrope"],"headline-md":["Manrope"],"label-sm":["Hanken Grotesk"],"headline-lg":["Manrope"],"label-lg":["Hanken Grotesk"],"body-sm":["Hanken Grotesk"]},"fontSize":{"label-md":["0.75rem",{"lineHeight":"1rem","letterSpacing":"0.02em","fontWeight":"500"}],"body-lg":["1rem",{"lineHeight":"1.5rem","fontWeight":"400"}],"headline-xl-mobile":["1.75rem",{"lineHeight":"2.25rem","letterSpacing":"-0.02em","fontWeight":"700"}],"body-md":["0.875rem",{"lineHeight":"1.25rem","fontWeight":"400"}],"headline-xl":["2rem",{"lineHeight":"2.5rem","letterSpacing":"-0.025em","fontWeight":"700"}],"headline-sm":["1.125rem",{"lineHeight":"1.5rem","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-md":["1.25rem",{"lineHeight":"1.75rem","letterSpacing":"-0.015em","fontWeight":"600"}],"label-sm":["0.6875rem",{"lineHeight":"0.875rem","letterSpacing":"0.04em","fontWeight":"600"}],"headline-lg":["1.5rem",{"lineHeight":"2rem","letterSpacing":"-0.02em","fontWeight":"600"}],"label-lg":["0.875rem",{"lineHeight":"1.25rem","letterSpacing":"0.01em","fontWeight":"600"}],"body-sm":["0.75rem",{"lineHeight":"1rem","fontWeight":"400"}]}}}}</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-16 w-full px-gutter-lg flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-xl"><div class="flex items-center gap-space-sm"><div class="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center"><span class="material-symbols-outlined text-on-secondary text-[20px]">schedule</span></div><span class="font-headline-sm text-headline-sm text-primary tracking-tight">AttendPro</span></div><nav class="hidden lg:flex items-center gap-space-xs" data-active-classes="bg-primary text-on-primary font-label-lg text-label-lg rounded-lg"><a aria-current="page" class="px-space-md py-space-xs transition-all bg-primary text-on-primary font-label-lg text-label-lg rounded-lg" data-path="dashboard" href="#">Dashboard</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="my-attendance-calendar" href="#">My Attendance &amp; Calendar</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="shifts-schedule" href="#">Shifts &amp; Schedule</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="leave-requests" href="#">Leave Requests</a><a class="px-space-md py-space-xs rounded-lg font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="announcements" href="#">Announcements</a></nav></div><div class="flex items-center gap-space-md"><div class="hidden md:flex items-center gap-space-md px-space-md py-1.5 rounded-full bg-surface-container-low"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary"></span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase">UTC</span><span class="font-label-sm text-label-sm text-on-surface font-semibold">14:32</span></div><div class="w-px h-3.5 bg-surface-container-highest"></div><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary-container"></span><span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Local (SFO)</span><span class="font-label-sm text-label-sm text-on-surface font-semibold">07:32 AM</span></div></div><div class="relative flex items-center"><button class="w-9 h-9 flex items-center justify-center rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span></button><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary ring-2 ring-surface"></span></div><div class="flex items-center gap-space-sm pl-space-sm"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="hidden xl:flex flex-col text-left"><span class="font-label-md text-label-md text-on-surface font-semibold leading-tight">Marcus Vance</span><span class="font-body-sm text-body-sm text-on-surface-variant leading-tight">L2 Support Specialist</span></div><span class="material-symbols-outlined text-on-surface-variant text-[18px] cursor-pointer">arrow_drop_down</span></div></div></div></header><main class="w-full pt-16 bg-surface min-h-[calc(100vh-4rem)]"><div class="flex flex-col w-full">
+<div class="w-full px-gutter-lg py-space-lg flex flex-col gap-space-lg">
+<!-- Hero / Status Action Bar -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-space-md">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="font-headline-lg text-headline-lg text-primary tracking-tight">Good morning, Marcus! 👋</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary/10 text-secondary font-label-sm text-label-sm font-semibold uppercase tracking-wider">
+            Shift Active
+          </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant flex items-center gap-1.5 flex-wrap">
+<span class="material-symbols-outlined text-[16px] text-secondary">domain</span>
+<span>Assigned Shift: <strong class="text-on-surface font-semibold">Alpha (Morning Wave)</strong></span>
+<span class="text-outline-variant">•</span>
+<span>08:00 – 17:00 EDT (NYC Campus A • Floor 4)</span>
+</p>
+</div>
+<div class="flex items-center gap-space-md flex-wrap self-start lg:self-center">
+<!-- Live Date & Clock Pill -->
+<div class="flex items-center bg-surface-container-low px-space-md py-2 rounded-lg gap-space-md shadow-inner">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">calendar_today</span>
+<span class="font-label-md text-label-md font-semibold text-on-surface">Thursday, Oct 24, 2024</span>
+</div>
+<div class="w-px h-4 bg-surface-container-highest"></div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<span class="font-label-md text-label-md font-bold text-primary font-mono tracking-tight" id="hero-live-clock">10:32:08 EDT</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant hidden sm:inline">(Synced UTC)</span>
+</div>
+</div>
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+<span>Sync Status</span>
+</button>
+</div>
+</div>
+<!-- Main Operational Grid: 65% / 35% layout -->
+<div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column (Core Punch, Live Work Timer & Shifts: 8 cols out of 12) -->
+<div class="lg:col-span-8 flex flex-col gap-space-lg min-w-0">
+<!-- 1. Live Attendance Terminal Card -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-lg">
+<!-- Terminal Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm bg-surface-container-low/40 -mx-space-lg -mt-space-lg px-space-lg pt-space-md rounded-t-xl">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[20px]">fingerprint</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-lg text-label-lg font-bold text-primary">Live Punch Terminal</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Biometric Session • NYC Campus A-Gate 4</span>
+</div>
+</div>
+<!-- Current State Badge -->
+<div class="flex items-center gap-2 self-start sm:self-center">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-label-sm text-label-sm font-semibold tracking-wide shadow-sm">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                CLOCKED IN
+              </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant hidden md:inline">Since 08:00 AM</span>
+</div>
+</div>
+<!-- Terminal Core Info Row -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-lg items-center">
+<!-- Circular Progress & Timer Display -->
+<div class="md:col-span-7 flex items-center gap-space-lg bg-surface-container-low/60 rounded-xl p-space-md">
+<div class="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
+<!-- SVG Circular Meter: 31% fill (Circumference ~264, stroke-dashoffset ~182) -->
+<svg class="w-28 h-28 transform -rotate-90" viewbox="0 0 100 100">
+<circle class="text-surface-container-highest stroke-current" cx="50" cy="50" fill="transparent" r="42" stroke-width="8"></circle>
+<circle class="text-secondary stroke-current transition-all duration-1000 ease-linear" cx="50" cy="50" fill="transparent" id="timer-progress-circle" r="42" stroke-dasharray="263.89" stroke-dashoffset="182" stroke-linecap="round" stroke-width="8"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+<span class="font-headline-sm text-headline-sm font-bold text-primary">31%</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">8h Quota</span>
+</div>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Active Work Duration</span>
+<span class="font-headline-xl text-headline-xl font-mono font-bold text-primary tracking-tight py-0.5" id="active-work-timer">
+                  02h 31m 54s
+                </span>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                  Punched: <strong class="text-on-surface font-semibold">08:00:14 EDT</strong> (On Time)
+                </p>
+<div class="flex items-center gap-1 text-[11px] text-on-surface-variant mt-1">
+<span class="material-symbols-outlined text-[14px] text-emerald-600">verified</span>
+<span class="truncate">Web SSO • Geofence 12m accuracy</span>
+</div>
+</div>
+</div>
+<!-- Shift Status & Quota Details -->
+<div class="md:col-span-5 flex flex-col gap-2.5">
+<div class="bg-surface-container-low/40 p-space-sm rounded-lg flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Break Allowance:</span>
+<span class="font-label-md text-label-md font-semibold text-primary">1 Lunch / 2 Rest</span>
+</div>
+<div class="bg-surface-container-low/40 p-space-sm rounded-lg flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Breaks Used:</span>
+<span class="font-label-md text-label-md font-semibold text-secondary">0/1 Lunch • 1/2 Short (14m)</span>
+</div>
+<div class="bg-surface-container-low/40 p-space-sm rounded-lg flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Remaining Today:</span>
+<span class="font-label-md text-label-md font-bold text-primary font-mono">05h 28m</span>
+</div>
+</div>
+</div>
+<!-- Core Action Buttons & Dropdown Controls -->
+<div class="pt-space-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-sm relative">
+<!-- Break dropdown button -->
+<div class="relative inline-block text-left w-full sm:w-auto">
+<button class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-space-md py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-primary font-label-lg text-label-lg font-semibold transition-all" id="breakDropdownBtn" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">coffee</span>
+<span>Start Break</span>
+<span class="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
+</button>
+<!-- Break Dropdown Menu -->
+<div class="hidden absolute left-0 bottom-full mb-2 w-64 rounded-xl bg-surface-container-lowest shadow-xl z-30 p-2" id="breakDropdownMenu">
+<div class="px-2.5 py-1.5 text-label-sm font-label-sm text-on-surface-variant uppercase font-semibold">Select Break Type</div>
+<button class="w-full text-left flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container transition-colors text-on-surface" type="button">
+<span class="font-label-md text-label-md font-medium">Lunch Break (45 min)</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container-high px-1.5 py-0.5 rounded">Unused</span>
+</button>
+<button class="w-full text-left flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container transition-colors text-on-surface" type="button">
+<span class="font-label-md text-label-md font-medium">Coffee / Rest (15 min)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded">1 left</span>
+</button>
+<button class="w-full text-left flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container transition-colors text-on-surface" type="button">
+<span class="font-label-md text-label-md font-medium">Wellness / Stretch (15 min)</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container-high px-1.5 py-0.5 rounded">Ready</span>
+</button>
+</div>
+</div>
+<!-- Time Correction link -->
+<button class="hidden md:inline-flex items-center gap-1.5 px-space-md py-2.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined text-[18px]">edit_calendar</span>
+<span>Request Time Correction</span>
+</button>
+</div>
+<!-- Clock Out Destructive / Confirm Button -->
+<div class="relative group">
+<button class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-space-xl py-2.5 rounded-lg bg-error-container hover:bg-error hover:text-on-error text-on-error-container font-label-lg text-label-lg font-bold transition-all shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">logout</span>
+<span>Clock Out</span>
+</button>
+<!-- Hover Tooltip -->
+<div class="absolute right-0 bottom-full mb-2 hidden group-hover:flex flex-col items-center pointer-events-none z-30">
+<div class="bg-primary text-on-primary text-label-sm font-label-sm py-1 px-2.5 rounded-lg shadow-lg whitespace-nowrap">
+                  End workday at 17:00 EDT (Quota: 8h)
+                </div>
+<div class="w-2 h-2 bg-primary transform rotate-45 -mt-1"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. Today's Shift Progress & Timeline Bar -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">linear_scale</span>
+<span class="font-headline-sm text-headline-sm text-primary">Shift Timeline &amp; Overtime Target</span>
+</div>
+<div class="flex items-center gap-2 text-label-sm font-label-sm text-on-surface-variant font-medium">
+<span>Quota: <strong class="text-on-surface font-semibold">8.0 hrs</strong></span>
+<span class="text-outline-variant">•</span>
+<span>OT Threshold: <strong class="text-secondary font-semibold">8.5 hrs</strong></span>
+</div>
+</div>
+<!-- Step Progression Line -->
+<div class="relative w-full pt-4 pb-2">
+<!-- Background bar -->
+<div class="w-full h-2.5 bg-surface-container-high rounded-full overflow-hidden relative">
+<!-- Active progress bar (clock in to now: ~31% of shift) -->
+<div class="h-full bg-secondary rounded-full" style="width: 32%;"></div>
+</div>
+<!-- Milestone Markers -->
+<div class="grid grid-cols-4 w-full mt-3 gap-2">
+<!-- Step 1: Clock In -->
+<div class="flex flex-col items-start text-left">
+<div class="flex items-center gap-1.5">
+<div class="w-5 h-5 rounded-full bg-secondary flex items-center justify-center text-on-secondary">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface">08:00</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary font-medium">Clock In (Done)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Punched 08:00:14</span>
+</div>
+<!-- Step 2: Rest Break -->
+<div class="flex flex-col items-start text-left">
+<div class="flex items-center gap-1.5">
+<div class="w-5 h-5 rounded-full bg-secondary flex items-center justify-center text-on-secondary">
+<span class="material-symbols-outlined text-[13px]">check</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface">10:15</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary font-medium">Rest Break</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">14m (Completed)</span>
+</div>
+<!-- Step 3: Lunch Break (Upcoming) -->
+<div class="flex flex-col items-start text-left">
+<div class="flex items-center gap-1.5">
+<div class="w-5 h-5 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-on-surface-variant"></span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface">12:30</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Lunch Window</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">45m (Upcoming)</span>
+</div>
+<!-- Step 4: Clock Out -->
+<div class="flex flex-col items-end text-right">
+<div class="flex items-center gap-1.5">
+<div class="w-5 h-5 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px]">flag</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface">17:00</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Scheduled Out</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Standard Wave</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Recent Punch Activity Log (Today & Yesterday) -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">history</span>
+<span class="font-headline-sm text-headline-sm text-primary">Recent Punch Activity</span>
+</div>
+<button class="text-secondary font-label-md text-label-md hover:underline inline-flex items-center gap-1" type="button">
+<span>View Full Log</span>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</button>
+</div>
+<!-- Punch Log Table -->
+<div class="overflow-x-auto -mx-space-lg px-space-lg">
+<table class="w-full text-left">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-2.5 px-3 rounded-l-lg">Type</th>
+<th class="py-2.5 px-3">Local Time (EDT)</th>
+<th class="py-2.5 px-3">UTC Timestamp</th>
+<th class="py-2.5 px-3">Verification</th>
+<th class="py-2.5 px-3 rounded-r-lg">Device &amp; IP</th>
+</tr>
+</thead>
+<tbody class="font-body-sm text-body-sm divide-y-0 text-on-surface">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-emerald-700">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      Punch In
+                    </span>
+</td>
+<td class="py-2.5 px-3 font-semibold font-mono">08:00:14</td>
+<td class="py-2.5 px-3 font-mono text-on-surface-variant">12:00:14 UTC</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[14px] text-secondary">wifi_tethering</span>
+                      Geofence Match
+                    </span>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant font-mono text-label-sm">MacBook Pro (10.24.4.12)</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-amber-700">
+<span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                      Break Start
+                    </span>
+</td>
+<td class="py-2.5 px-3 font-semibold font-mono">10:15:02</td>
+<td class="py-2.5 px-3 font-mono text-on-surface-variant">14:15:02 UTC</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[14px] text-primary">key</span>
+                      Web SSO
+                    </span>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant font-mono text-label-sm">Mobile App (iOS 18.1)</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-emerald-700">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      Break End
+                    </span>
+</td>
+<td class="py-2.5 px-3 font-semibold font-mono">10:29:18</td>
+<td class="py-2.5 px-3 font-mono text-on-surface-variant">14:29:18 UTC</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[14px] text-primary">key</span>
+                      Web SSO
+                    </span>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant font-mono text-label-sm">Mobile App (iOS 18.1)</td>
+</tr>
+<!-- Row 4 (Yesterday) -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+                      Punch Out (Oct 23)
+                    </span>
+</td>
+<td class="py-2.5 px-3 font-mono text-on-surface-variant">17:04:22</td>
+<td class="py-2.5 px-3 font-mono text-on-surface-variant">21:04:22 UTC</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-on-surface text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[14px] text-secondary">fingerprint</span>
+                      Kiosk Terminal #2
+                    </span>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant font-mono text-label-sm">Lobby Scanner A-04</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- Right Column (Employee Quick Intelligence & Balances: 4 cols out of 12) -->
+<div class="lg:col-span-4 flex flex-col gap-space-lg min-w-0">
+<!-- 1. Personal Attendance Snapshot (Current Month) -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">analytics</span>
+<span class="font-headline-sm text-headline-sm text-primary">October Snapshot</span>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container px-2 py-0.5 rounded text-on-surface-variant font-semibold">18/22 Days</span>
+</div>
+<!-- KPI Metric Cards Grid -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="bg-surface-container-low p-space-md rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Present Days</span>
+<div class="flex items-baseline gap-1 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-primary">18</span>
+<span class="font-body-sm text-body-sm text-emerald-700 font-semibold">(94.7%)</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-0.5">0 Absences</span>
+</div>
+<div class="bg-surface-container-low p-space-md rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Punctuality Score</span>
+<div class="flex items-baseline gap-1 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-emerald-800">98%</span>
+</div>
+<span class="font-label-sm text-label-sm text-emerald-700 mt-0.5 font-medium">0 Late Arrivals</span>
+</div>
+<div class="bg-surface-container-low p-space-md rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hours Logged</span>
+<div class="flex items-baseline gap-1 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-primary">148.5</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">/ 168h</span>
+</div>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full mt-2 overflow-hidden">
+<div class="bg-secondary h-full rounded-full" style="width: 88%;"></div>
+</div>
+</div>
+<div class="bg-surface-container-low p-space-md rounded-lg flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Avg Daily Work</span>
+<div class="flex items-baseline gap-1 mt-1">
+<span class="font-headline-lg text-headline-lg font-bold text-primary">8h 15m</span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary mt-0.5 font-medium">+15m OT buffer</span>
+</div>
+</div>
+</div>
+<!-- 2. Leave Balances Summary Card -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">beach_access</span>
+<span class="font-headline-sm text-headline-sm text-primary">Leave Balances</span>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-secondary text-on-secondary font-label-md text-label-md font-semibold hover:bg-secondary-container transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Apply for Leave</span>
+</button>
+</div>
+<div class="flex flex-col gap-2.5">
+<!-- Paid Time Off -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[18px]">flight</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Paid Time Off (PTO)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">2 days utilized this year</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-headline-sm text-headline-sm font-bold text-primary">14.5</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant block">days left</span>
+</div>
+</div>
+<!-- Sick Leave -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-[18px]">medical_services</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Sick Leave</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">1 day used</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-headline-sm text-headline-sm font-bold text-primary">7.0</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant block">days left</span>
+</div>
+</div>
+<!-- Floating Holiday -->
+<div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">celebration</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Floating Holiday</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Expires Dec 31</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-headline-sm text-headline-sm font-bold text-primary">2.0</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant block">days left</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Upcoming Shifts & Schedule -->
+<div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">calendar_view_week</span>
+<span class="font-headline-sm text-headline-sm text-primary">Upcoming Shifts</span>
+</div>
+<a class="font-label-sm text-label-sm text-secondary hover:underline font-semibold" href="#">View Full Month</a>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Shift 1 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low/70 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center bg-surface-container-lowest px-2 py-1 rounded text-center min-w-[42px]">
+<span class="font-label-sm text-label-sm uppercase font-bold text-secondary">FRI</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary leading-none">25</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Alpha Shift (Morning)</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">08:00 – 17:00 EDT • Campus A</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">Confirmed</span>
+</div>
+<!-- Shift 2 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low/70 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center bg-surface-container-lowest px-2 py-1 rounded text-center min-w-[42px]">
+<span class="font-label-sm text-label-sm uppercase font-bold text-primary">MON</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary leading-none">28</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Alpha Shift (Morning)</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">08:00 – 17:00 EDT • Campus A</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">Confirmed</span>
+</div>
+<!-- Shift 3 -->
+<div class="p-space-sm rounded-lg bg-surface-container-low/70 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="flex flex-col items-center bg-surface-container-lowest px-2 py-1 rounded text-center min-w-[42px]">
+<span class="font-label-sm text-label-sm uppercase font-bold text-primary">TUE</span>
+<span class="font-headline-sm text-headline-sm font-bold text-primary leading-none">29</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Alpha Shift (Morning)</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">08:00 – 17:00 EDT • Campus A</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">Confirmed</span>
+</div>
+</div>
+</div>
+<!-- 4. Company & Team Announcements Pill -->
+<div class="w-full bg-gradient-to-r from-surface-container-low via-surface-container to-surface-container-low rounded-xl p-space-md shadow-sm flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-secondary/15 flex items-center justify-center flex-shrink-0 text-secondary">
+<span class="material-symbols-outlined text-[22px]">campaign</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm uppercase font-bold text-secondary tracking-wider">Announcement</span>
+<p class="font-body-sm text-body-sm text-on-surface font-medium truncate">
+              Public Holiday: <strong class="font-bold">Veterans Day (Nov 11)</strong> — Office closed.
+            </p>
+<a class="font-label-sm text-label-sm text-secondary hover:underline inline-flex items-center gap-0.5 mt-0.5" href="#">
+<span>View Holiday Policy</span>
+<span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    // Dropdown toggle behavior
+    const breakBtn = document.getElementById('breakDropdownBtn');
+    const breakMenu = document.getElementById('breakDropdownMenu');
+
+    if (breakBtn && breakMenu) {
+      breakBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        breakMenu.classList.toggle('hidden');
+      });
+
+      document.addEventListener('click', function(e) {
+        if (!breakMenu.contains(e.target) && e.target !== breakBtn) {
+          breakMenu.classList.add('hidden');
+        }
+      });
+    }
+
+    // Live clock ticker
+    const clockEl = document.getElementById('hero-live-clock');
+    const activeTimerEl = document.getElementById('active-work-timer');
+
+    let secondsWorked = 2 * 3600 + 31 * 60 + 54; // 02h 31m 54s base
+
+    function padZero(num) {
+      return num < 10 ? '0' + num : num;
+    }
+
+    function updateClocks() {
+      const now = new Date();
+      if (clockEl) {
+        const hrs = padZero(now.getHours());
+        const mins = padZero(now.getMinutes());
+        const secs = padZero(now.getSeconds());
+        clockEl.textContent = hrs + ':' + mins + ':' + secs + ' EDT';
+      }
+
+      secondsWorked++;
+      if (activeTimerEl) {
+        const wHrs = padZero(Math.floor(secondsWorked / 3600));
+        const wMins = padZero(Math.floor((secondsWorked % 3600) / 60));
+        const wSecs = padZero(secondsWorked % 60);
+        activeTimerEl.textContent = wHrs + 'h ' + wMins + 'm ' + wSecs + 's';
+      }
+    }
+
+    setInterval(updateClocks, 1000);
+  })();
+</script></main><footer class="w-full bg-surface-container-low py-space-xl shadow-[0_-1px_8px_rgba(0,0,0,0.02)]"><div class="w-full px-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><span class="font-headline-sm text-headline-sm text-primary tracking-tight">AttendPro</span><span class="font-body-sm text-body-sm text-on-surface-variant">• Enterprise Workforce Systems v4.12.0</span></div><div class="flex items-center gap-space-lg"><span class="font-body-sm text-body-sm text-on-surface-variant">Operational Portal — Synchronized System</span><div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary"></span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">All Systems Online</span></div></div></div></footer></body></html>

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Manrope:wght@600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "primary-fixed": "#d8e3fb", "surface-variant": "#d3e4fe", "primary-fixed-dim": "#bcc7de", "surface-container": "#e5eeff", "primary-container": "#1e293b", "inverse-on-surface": "#eaf1ff", "on-background": "#0b1c30", "on-primary": "#ffffff", "on-primary-fixed": "#111c2d", "surface-container-lowest": "#ffffff", "on-tertiary-container": "#888fa7", "on-primary-container": "#8590a6", "secondary-container": "#316bf3", "outline-variant": "#c5c6cd", "on-tertiary-fixed-variant": "#3f465c", "tertiary-container": "#20283c", "on-tertiary": "#ffffff", "inverse-surface": "#213145", "surface-tint": "#545f73", "surface": "#f8f9ff", "primary": "#091426", "tertiary-fixed": "#dae2fd", "error-container": "#ffdad6", "on-secondary-container": "#fefcff", "secondary-fixed": "#dbe1ff", "on-primary-fixed-variant": "#3c475a", "surface-container-low": "#eff4ff", "surface-container-high": "#dce9ff", "secondary-fixed-dim": "#b4c5ff", "inverse-primary": "#bcc7de", "error": "#ba1a1a", "secondary": "#0051d5", "on-error": "#ffffff", "on-secondary-fixed": "#00174b", "tertiary": "#0b1426", "on-error-container": "#93000a", "surface-bright": "#f8f9ff", "on-surface-variant": "#45474c", "tertiary-fixed-dim": "#bec6e0", "outline": "#75777d", "surface-dim": "#cbdbf5", "background": "#f8f9ff", "surface-container-highest": "#d3e4fe", "on-secondary": "#ffffff", "on-surface": "#0b1c30", "on-secondary-fixed-variant": "#003ea8", "on-tertiary-fixed": "#131b2e" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-xs": "0.25rem", "margin-md": "1.5rem", "space-xl": "1.5rem", "space-md": "0.75rem", "margin-lg": "2rem", "gutter": "1rem", "space-lg": "1rem", "space-sm": "0.5rem", "gutter-lg": "1.5rem", "margin": "1rem" }, "fontFamily": { "body-lg": ["Hanken Grotesk"], "label-md": ["Hanken Grotesk"], "headline-sm": ["Manrope"], "body-sm": ["Hanken Grotesk"], "headline-xl": ["Manrope"], "label-lg": ["Hanken Grotesk"], "headline-md": ["Manrope"], "label-sm": ["Hanken Grotesk"], "headline-lg": ["Manrope"], "headline-xl-mobile": ["Manrope"], "body-md": ["Hanken Grotesk"] }, "fontSize": { "body-lg": ["1rem", { "lineHeight": "1.5rem", "fontWeight": "400" }], "label-md": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0.02em", "fontWeight": "500" }], "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "400" }], "headline-xl": ["2rem", { "lineHeight": "2.5rem", "letterSpacing": "-0.025em", "fontWeight": "700" }], "label-lg": ["0.875rem", { "lineHeight": "1.25rem", "letterSpacing": "0.01em", "fontWeight": "600" }], "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }], "label-sm": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }], "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }], "headline-xl-mobile": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.02em", "fontWeight": "700" }], "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }] } } } }</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-primary text-on-primary z-50 flex flex-col justify-between select-none shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col"><div class="h-16 px-space-lg flex items-center justify-between bg-primary-container/30"><div class="flex items-center gap-space-sm"><img alt="AttendPro Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB8UPTUmUrT6BxIhCSkfBaPH89jP66c8DmLxhS5yLlnIqHmuGUdpBLvcK7JHcvBzZf_qh66VxzbtSVhnYPEwxZQc6rm5PKvnuVN8Fp1_pxUzWdF3wkxBI8vx4ezlTaonMP7NcidEtqer0nuIMUrLm1RGDIR-wG34jynI54J7wpSRgWA8G_AEtlEHgkXwVM4Ze71AgVMZVIOW-SkP5nruoTED3KoAd4RIJkzRhuzzrU"/><span class="font-headline-sm text-headline-sm text-on-primary tracking-tight">AttendPro</span></div><span class="px-space-xs py-0.5 rounded bg-secondary-container/20 text-secondary-fixed text-label-sm font-label-sm uppercase">ENT</span></div><div class="p-space-md"><button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-tertiary-container text-left hover:bg-tertiary-container/80 transition-colors" type="button"><div class="flex flex-col min-w-0 pr-space-xs"><span class="text-label-sm font-label-sm text-on-tertiary-container uppercase tracking-wider">Organization</span><span class="text-label-md font-label-md text-on-tertiary truncate font-semibold">Apex Global Tech</span><span class="text-body-sm font-body-sm text-on-tertiary-container/80 truncate">NYC HQ (Campus A)</span></div><span class="material-symbols-outlined text-on-tertiary-container text-base shrink-0">unfold_more</span></button></div><nav class="flex flex-col gap-space-xs px-space-md overflow-y-auto max-h-[calc(100vh-270px)]" data-active-classes="bg-secondary text-on-secondary font-semibold shadow-sm"><div class="pt-space-xs pb-1 px-space-sm text-label-sm font-label-sm uppercase tracking-wider text-on-primary-container">Core</div><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="dashboard" href="#"><span class="material-symbols-outlined text-lg">dashboard</span><span>Dashboard</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="live-attendance" href="#"><span class="material-symbols-outlined text-lg">radar</span><span>Live Attendance</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="attendance-records" href="#"><span class="material-symbols-outlined text-lg">fingerprint</span><span>Attendance Records</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="shift-schedules" href="#"><span class="material-symbols-outlined text-lg">calendar_clock</span><span>Shift Schedules</span></a><div class="pt-space-md pb-1 px-space-sm text-label-sm font-label-sm uppercase tracking-wider text-on-primary-container">Workforce</div><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="employees" href="#"><span class="material-symbols-outlined text-lg">badge</span><span>Employees</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="departments-and-branches" href="#"><span class="material-symbols-outlined text-lg">lan</span><span>Departments &amp; Branches</span></a><a class="flex items-center justify-between px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="leave-approvals" href="#"><div class="flex items-center gap-space-md"><span class="material-symbols-outlined text-lg">fact_check</span><span>Leave Approvals</span></div><span class="px-1.5 py-0.5 rounded text-label-sm font-label-sm bg-error-container text-on-error-container font-semibold">4 Pending</span></a><div class="pt-space-md pb-1 px-space-sm text-label-sm font-label-sm uppercase tracking-wider text-on-primary-container">Intelligence</div><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="analytics-and-reports" href="#"><span class="material-symbols-outlined text-lg">monitoring</span><span>Analytics &amp; Reports</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="payroll-summary" href="#"><span class="material-symbols-outlined text-lg">payments</span><span>Payroll Summary</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="audit-trail" href="#"><span class="material-symbols-outlined text-lg">history</span><span>Audit Trail</span></a><div class="pt-space-md pb-1 px-space-sm text-label-sm font-label-sm uppercase tracking-wider text-on-primary-container">System</div><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="role-permissions" href="#"><span class="material-symbols-outlined text-lg">security</span><span>Role Permissions</span></a><a class="flex items-center gap-space-md px-space-sm py-2 rounded-lg text-primary-fixed-dim hover:bg-tertiary-container hover:text-on-primary transition-colors text-label-md font-label-md" data-path="organization-settings" href="#"><span class="material-symbols-outlined text-lg">settings</span><span>Organization Settings</span></a></nav></div><div class="p-space-md bg-tertiary-container/60"><div class="flex items-center justify-between py-1 text-label-sm font-label-sm text-on-primary-container"><span class="flex items-center gap-1.5 font-medium"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Supabase Realtime</span><span class="text-emerald-400 font-semibold">Connected</span></div><div class="flex items-center justify-between text-label-sm font-label-sm text-on-primary-container/80 pt-1"><span>Platform Core</span><span>v4.18.2-prod</span></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface/90 backdrop-blur-xl z-40 shadow-[0_1px_8px_rgba(0,0,0,0.04)] px-space-lg flex items-center justify-between"><div class="flex items-center gap-space-lg min-w-0"><div class="flex items-center gap-space-xs text-label-sm font-label-sm text-on-surface-variant truncate"><span class="font-medium">Apex Technologies</span><span class="material-symbols-outlined text-xs">chevron_right</span><span class="text-on-surface font-semibold truncate">Analytics &amp; Live Attendance</span></div><div class="relative hidden xl:block w-96"><span class="material-symbols-outlined absolute left-2.5 top-2 text-outline text-lg">search</span><input class="w-full pl-8 pr-12 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-body-sm font-body-sm focus:outline-none focus:bg-surface-container-lowest placeholder:text-outline" placeholder="Search employees, records, punches (Cmd+K)..." readonly="" type="text"/><span class="absolute right-2 top-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface-container text-on-surface-variant uppercase">⌘K</span></div></div><div class="flex items-center gap-space-md shrink-0"><div class="hidden md:flex flex-col items-end pr-space-sm"><div class="flex items-center gap-1 text-label-sm font-label-sm text-on-surface font-semibold"><span class="material-symbols-outlined text-xs text-secondary">schedule</span><span>14:32:08 UTC</span></div><span class="text-[11px] font-label-sm text-on-surface-variant">10:32:08 EDT (Local)</span></div><button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-secondary text-on-secondary hover:bg-secondary/90 transition-colors text-label-sm font-label-sm font-semibold" type="button"><span class="material-symbols-outlined text-sm">add</span><span>Manual Punch</span></button><button class="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-xl">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error ring-2 ring-surface"></span></button><div class="flex items-center gap-space-sm pl-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBUJWnkDCGud8gWFa9HB8NZ13RhpJn5MrmWURFRJKtdAasYsq6XlbSYKyKdbEldxtNYKCOeebNH3bojcKaD98BpzFzmJeazL87Q8ial6Mc9iVfUPRLwLSxbg5uRBmZyV6Mzc62rOU7d4kSnzTaxn4mMG0BcOez9SwdPLdFp-VPaZIqXxsj1_M6d_1DpIycnmHgyYP96O0OBWkWtJCyVbe7aOmtwFYa0bJ3rWpDfsW0"/><div class="hidden lg:flex flex-col text-left"><span class="text-label-sm font-label-sm font-semibold text-on-surface leading-tight">Sarah Jenkins</span><span class="text-[11px] font-label-sm text-on-surface-variant">HR Director</span></div><span class="material-symbols-outlined text-on-surface-variant text-base hidden lg:block">expand_more</span></div></div></header><main class="relative pt-16 bg-surface min-h-screen w-full px-gutter-lg pb-margin-lg"><div class="flex flex-col w-full">
+<!-- Top Context Header & Controls -->
+<div class="flex flex-col gap-space-md mb-space-xl">
+<!-- Breadcrumb & Status Marker -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-xs text-label-sm font-label-sm text-on-surface-variant">
+<span>Apex Technologies</span>
+<span class="material-symbols-outlined text-xs">chevron_right</span>
+<span>Intelligence</span>
+<span class="material-symbols-outlined text-xs">chevron_right</span>
+<span class="text-on-surface font-semibold">Payroll Summary &amp; Overtime Export Suite</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-1 rounded bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm font-semibold">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+          Pre-Flight Reconciliation • 98.4% Matched
+        </span>
+<span class="text-label-sm font-label-sm text-on-surface-variant hidden sm:inline">Engine v2.4 (FLSA Tier-1)</span>
+</div>
+</div>
+<!-- Title & Executive Action Bar -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg">
+<div class="max-w-3xl">
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Payroll Summary &amp; Overtime Export Suite</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">
+          Aggregated billable hours, overtime multipliers (1.5x / 2.0x), break compliance deductions, and pre-flight payroll integrations for Workday, ADP, Gusto, and SAP.
+        </p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm shrink-0">
+<!-- Cycle Picker Button -->
+<button class="flex items-center gap-2 px-space-md py-2 rounded bg-surface-container text-on-surface text-label-sm font-label-sm font-semibold hover:bg-surface-container-high transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-base text-secondary">date_range</span>
+<span>Cycle: Oct 01 - Oct 31, 2024 (Semi-Monthly Close)</span>
+<span class="material-symbols-outlined text-xs">expand_more</span>
+</button>
+<!-- Compliance Audit Action -->
+<button class="flex items-center gap-1.5 px-space-md py-2 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-low transition-colors text-label-sm font-label-sm font-semibold shadow-sm" type="button">
+<span class="material-symbols-outlined text-base text-outline">verified_user</span>
+<span>Run Compliance Audit</span>
+</button>
+<!-- Primary Export Action Group -->
+<div class="inline-flex rounded shadow-sm overflow-hidden">
+<button class="flex items-center gap-2 px-space-lg py-2 bg-secondary hover:bg-secondary/90 text-on-secondary text-label-sm font-label-sm font-semibold transition-colors" type="button">
+<span class="material-symbols-outlined text-base">cloud_upload</span>
+<span>Export to Payroll Engine</span>
+</button>
+<button class="px-2 py-2 bg-secondary hover:bg-secondary/90 text-on-secondary transition-colors" title="Export formats" type="button">
+<span class="material-symbols-outlined text-sm">arrow_drop_down</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Executive Financial & Labor KPI Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-lg mb-space-xl">
+<!-- KPI 1: Gross Labor -->
+<div class="p-space-lg bg-surface-container-lowest rounded-xl shadow-sm flex flex-col justify-between relative overflow-hidden">
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Total Gross Labor Incurred</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-secondary material-symbols-outlined text-base">payments</span>
+</div>
+<div class="space-y-1">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">$428,950.00</span>
+<span class="text-label-sm font-label-sm text-emerald-600 font-semibold flex items-center">
+<span class="material-symbols-outlined text-xs">trending_up</span> +3.4%
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">14,820 billable hours calculated across 4 campuses</p>
+</div>
+<div class="mt-space-md pt-space-xs flex items-center justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span>Prev Cycle: $414,800.00</span>
+<span class="text-secondary font-semibold">Variance: +$14,150</span>
+</div>
+</div>
+<!-- KPI 2: Regular vs Overtime Hours -->
+<div class="p-space-lg bg-surface-container-lowest rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Regular vs Overtime Hours</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-secondary material-symbols-outlined text-base">timelapse</span>
+</div>
+<div class="space-y-2">
+<div class="flex items-baseline justify-between">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">13,410h <span class="font-headline-sm text-headline-sm text-on-surface-variant font-normal">/ 1,410h</span></span>
+<span class="px-2 py-0.5 rounded bg-surface-container text-secondary font-semibold text-label-sm font-label-sm">9.5% OT Ratio</span>
+</div>
+<!-- Dual stacked visual indicator bar -->
+<div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden flex">
+<div class="bg-secondary h-full" style="width: 90.5%" title="Regular Hours: 90.5%"></div>
+<div class="bg-amber-500 h-full" style="width: 9.5%" title="Overtime Hours: 9.5%"></div>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs flex items-center justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary inline-block"></span>13,410h Reg</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>1,410h OT Premium</span>
+</div>
+</div>
+<!-- KPI 3: Overtime Premium Cost -->
+<div class="p-space-lg bg-surface-container-lowest rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Overtime Premium Cost</span>
+<span class="p-1.5 rounded-lg bg-amber-50 text-amber-700 material-symbols-outlined text-base">price_change</span>
+</div>
+<div class="space-y-1">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">$62,450.00</span>
+<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold uppercase tracking-wider">2 Flagged Breaches</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">OT 1.5x: $48,200 • Double-Time 2.0x: $14,250</p>
+</div>
+<div class="mt-space-md pt-space-xs flex items-center justify-between text-label-sm font-label-sm text-amber-700">
+<span class="flex items-center gap-1 font-semibold">
+<span class="material-symbols-outlined text-xs">warning</span> 2 shift over-caps detected
+        </span>
+<a class="underline hover:text-amber-900 text-label-sm font-label-sm" href="#">Review Logs</a>
+</div>
+</div>
+<!-- KPI 4: Export Readiness -->
+<div class="p-space-lg bg-surface-container-lowest rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between mb-space-sm">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Export Readiness Status</span>
+<span class="p-1.5 rounded-lg bg-surface-container text-secondary material-symbols-outlined text-base">check_circle</span>
+</div>
+<div class="space-y-1">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">1,244 <span class="font-headline-sm text-headline-sm text-on-surface-variant font-normal">/ 1,248</span></span>
+<span class="text-label-sm font-label-sm text-emerald-600 font-semibold">99.7%</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">4 pending supervisor lock / timecard approval</p>
+</div>
+<div class="mt-space-md pt-space-xs flex items-center justify-between text-label-sm font-label-sm">
+<span class="text-error font-medium flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span> 4 Blockers Active
+        </span>
+<button class="text-secondary font-semibold hover:underline" type="button">Resolve 4 Blockers</button>
+</div>
+</div>
+</div>
+<!-- Main Interactive Layout Grid (70% Ledger / 30% Inspector Panel) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- Left / Center Section: Data Table & Faceted Rule Controls (8 Columns on XL) -->
+<div class="xl:col-span-8 flex flex-col gap-space-md">
+<!-- FLSA & California Rule Notice Banner -->
+<div class="p-space-md rounded-xl bg-surface-container-low text-on-surface flex items-start gap-space-md shadow-sm">
+<span class="material-symbols-outlined text-secondary text-xl shrink-0 mt-0.5">policy</span>
+<div class="flex flex-col md:flex-row md:items-center justify-between w-full gap-space-sm">
+<div>
+<span class="font-label-md text-label-md font-semibold text-on-surface">FLSA Tier-1 &amp; California 8hr Daily Rule Engine Active:</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant ml-1">
+              Automatically calculating 1.5x OT after 8.0h/day or 40.0h/week, and 2.0x Double-Time after 12.0h/day. Meal break compliance penalties applied automatically.
+            </span>
+</div>
+<span class="shrink-0 text-label-sm font-label-sm text-secondary font-semibold cursor-pointer hover:underline">View Active Rule Matrix</span>
+</div>
+</div>
+<!-- Faceted Search, Filters & View Segment Tabs -->
+<div class="p-space-md bg-surface-container-lowest rounded-xl shadow-sm flex flex-col gap-space-md">
+<!-- Segment Tabs -->
+<div class="flex flex-wrap items-center gap-space-xs pb-space-xs">
+<button class="px-space-md py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm font-semibold shadow-sm" type="button">
+            All Employees (1,248)
+          </button>
+<button class="px-space-md py-1.5 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-colors" type="button">
+            Overtime High Earners (&gt;15h OT)
+          </button>
+<button class="px-space-md py-1.5 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-colors flex items-center gap-1.5" type="button">
+<span>Flagged Policy Breaches</span>
+<span class="px-1.5 py-0.2 rounded-full bg-error text-on-error text-[10px] font-bold">14</span>
+</button>
+<button class="px-space-md py-1.5 rounded bg-surface-container text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm font-medium transition-colors" type="button">
+            Export Ready (1,234)
+          </button>
+</div>
+<!-- Filter Controls Row -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm pt-space-xs">
+<!-- Search input -->
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2.5 top-2 text-outline text-lg">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 rounded bg-surface-container-low text-on-surface text-body-sm font-body-sm focus:outline-none focus:bg-surface-container-lowest placeholder:text-outline shadow-inner" placeholder="Search employee, ID, branch..." type="text" value=""/>
+</div>
+<!-- Branch Filter -->
+<div class="relative">
+<select class="w-full px-space-sm py-1.5 rounded bg-surface-container-low text-on-surface text-label-sm font-label-sm focus:outline-none cursor-pointer appearance-none pr-8">
+<option>All Branches (NYC, LDN, SGP, BER)</option>
+<option>NYC HQ (Campus A)</option>
+<option>London Hub (Campus B)</option>
+<option>Singapore Tech Center</option>
+<option>Berlin R&amp;D Base</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 text-outline text-base pointer-events-none">unfold_more</span>
+</div>
+<!-- Department Filter -->
+<div class="relative">
+<select class="w-full px-space-sm py-1.5 rounded bg-surface-container-low text-on-surface text-label-sm font-label-sm focus:outline-none cursor-pointer appearance-none pr-8">
+<option>All Departments</option>
+<option>Customer Support</option>
+<option>Software Engineering</option>
+<option>Logistics &amp; Warehouse</option>
+<option>Cloud Infrastructure</option>
+<option>Field Operations</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 text-outline text-base pointer-events-none">unfold_more</span>
+</div>
+<!-- Status & Pay Group -->
+<div class="relative">
+<select class="w-full px-space-sm py-1.5 rounded bg-surface-container-low text-on-surface text-label-sm font-label-sm focus:outline-none cursor-pointer appearance-none pr-8">
+<option>All Integration Statuses</option>
+<option>Synced with ADP</option>
+<option>Validated • Ready</option>
+<option>Requires Approval Lock</option>
+<option>Blocked: Policy Flag</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 text-outline text-base pointer-events-none">unfold_more</span>
+</div>
+</div>
+</div>
+<!-- High-Density Payroll Ledger Table -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider select-none">
+<th class="p-space-sm pl-space-md w-8">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</th>
+<th class="p-space-sm">Employee &amp; ID</th>
+<th class="p-space-sm">Department &amp; Branch</th>
+<th class="p-space-sm text-right">Regular Hrs</th>
+<th class="p-space-sm text-right">OT 1.5x</th>
+<th class="p-space-sm text-right">DT 2.0x</th>
+<th class="p-space-sm text-right">Gross Pay</th>
+<th class="p-space-sm text-center">Export Status</th>
+<th class="p-space-sm pr-space-md text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y-0 text-on-surface font-body-sm text-body-sm">
+<!-- Row 1: Selected (Marcus Vance) -->
+<tr class="bg-secondary/5 hover:bg-secondary/10 transition-colors cursor-pointer">
+<td class="p-space-sm pl-space-md">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm">
+<div class="flex items-center gap-space-sm">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Corporate headshot of Marcus Vance, an African American customer support specialist in navy attire, soft studio lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuATTpCZyi5fAgFwc6cyoJfx9zeD4wLj1gd0kuRzMTDst2q3fcUlQVZ_K94yaT92eJtprMbQCcCzz-5yJmnwrOOZ7b69FIkyl6hJI3rGAJD8d5zRzIG7rimnyX78Vq0a5IvgXP7stbW2u0jktnurq3ucus6g6tYxngTv7ZmIhHg2EKdGcfzWAi9IF2V44QOYs7_1Tidv0PQlOlmrl2F7oa3pHpiqGTU4Fd6hDzstjNk"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface truncate">Marcus Vance</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">EMP-88219</span>
+</div>
+</div>
+</td>
+<td class="p-space-sm">
+<div class="flex flex-col">
+<span class="font-medium text-on-surface">Customer Support</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">NYC HQ • Campus A</span>
+</div>
+</td>
+<td class="p-space-sm text-right font-medium">160.0h</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-label-sm font-label-sm font-semibold">14.5h</span>
+</td>
+<td class="p-space-sm text-right text-on-surface-variant">—</td>
+<td class="p-space-sm text-right font-bold text-on-surface">$6,641.25</td>
+<td class="p-space-sm text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Validated • Ready
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md text-right">
+<button class="p-1 rounded hover:bg-surface-container text-secondary transition-colors" title="Inspect Timesheet Ledger" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 2: Elena Rostova -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="p-space-sm pl-space-md">
+<input class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm">
+<div class="flex items-center gap-space-sm">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Corporate headshot of Elena Rostova, a European female lead software engineer in a neutral gray blazer, bright modern tech office" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBhP05chWCgppL8WmTVRR7dfFzifqAIU53FKjIpkjmvfjb08_AWQCGKcYHzgAoAdlAiCDHYbgcNY7j5gsaQu-RiKLjDMzjxL7y3NXXdamZjdUnfReg1jiZtfgqGEzSf1fnJTvCHadlnEw7yQHN2a0sRgpvWfhpC4FKDjUbNoM94uwASEEkv82NqQKSNB-z0viJSHim3mXPgrFvSPb3ZlrIwMQkX38FgEf89j1BLT64"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Elena Rostova</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">EMP-90412</span>
+</div>
+</div>
+</td>
+<td class="p-space-sm">
+<div class="flex flex-col">
+<span class="font-medium text-on-surface">Core Infrastructure</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">London Hub • Campus B</span>
+</div>
+</td>
+<td class="p-space-sm text-right font-medium">160.0h</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-label-sm font-label-sm font-semibold">6.0h</span>
+</td>
+<td class="p-space-sm text-right text-on-surface-variant">—</td>
+<td class="p-space-sm text-right font-bold text-on-surface">$9,420.00</td>
+<td class="p-space-sm text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Synced with ADP
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md text-right">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" title="Inspect Timesheet Ledger" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 3: David Chen -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="p-space-sm pl-space-md">
+<input class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm">
+<div class="flex items-center gap-space-sm">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Portrait of David Chen, an Asian male warehouse logistics supervisor with glasses and dark shirt in automated fulfillment center" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBRMvaZT0t1ofruc01m2E2XuQwRmtLtw-1BtL1oUBKYxQcp48lQa3KOZ71JJPMuWV1lOrak6LZlnFqKUOwPEdf_sPro6VJ_oMPUCJdKDr_AykUtdXE5IOqLjuiByfTXc0pLjFJW8LBjqjcOemYbaJyXLvAseYaOZnPredpMjCj1IYeSA-tPdSiGuLd9JndLo7kTjm9JD7yRhrWAmW469mKYM2Txs9MMTIw8JahSaYg"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">David Chen</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">EMP-77140</span>
+</div>
+</div>
+</td>
+<td class="p-space-sm">
+<div class="flex flex-col">
+<span class="font-medium text-on-surface">Logistics Ops</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Singapore Tech Hub</span>
+</div>
+</td>
+<td class="p-space-sm text-right font-medium">160.0h</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-label-sm font-label-sm font-semibold">22.0h</span>
+</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 text-label-sm font-label-sm font-bold">4.0h</span>
+</td>
+<td class="p-space-sm text-right font-bold text-on-surface">$7,890.50</td>
+<td class="p-space-sm text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span> Blocked: Approval
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md text-right">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" title="Inspect Timesheet Ledger" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 4: Priya Sharma -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="p-space-sm pl-space-md">
+<input class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm">
+<div class="flex items-center gap-space-sm">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Portrait of Priya Sharma, a South Asian female enterprise quality assurance director in tailored navy suit, bright high-rise corporate office" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCLiUpeiYK16ujklpyGUbDzDrfKcNSINkBJqvvXXERk8-KyeDP_hHcSav2fsvY5ONWxaAjZHyaX_XH0ugpdrZ0TKUswePUrZ3WoUwkTGOTQ1tjRPiR2x5nehbvOAIfdaacAmnatd9BPomU71OFZ31USQffNb1x_7i-FBW6oEgy0JUWpaFEHBnash7T6xfrto7ooOhmau5b3xr9F_TKhIlCqtJ85MCGXNh_mlIHHNq0"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Priya Sharma</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">EMP-65239</span>
+</div>
+</div>
+</td>
+<td class="p-space-sm">
+<div class="flex flex-col">
+<span class="font-medium text-on-surface">QA Engineering</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">NYC HQ • Campus A</span>
+</div>
+</td>
+<td class="p-space-sm text-right font-medium">160.0h</td>
+<td class="p-space-sm text-right text-on-surface-variant">—</td>
+<td class="p-space-sm text-right text-on-surface-variant">—</td>
+<td class="p-space-sm text-right font-bold text-on-surface">$8,125.00</td>
+<td class="p-space-sm text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Validated • Ready
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md text-right">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" title="Inspect Timesheet Ledger" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 5: Carlos Mendez -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="p-space-sm pl-space-md">
+<input class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm">
+<div class="flex items-center gap-space-sm">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Professional headshot of Carlos Mendez, a Hispanic male facilities technician with dark polo shirt, modern corporate campus atrium background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCHJboXrgtJF1oCb9SVmqdNYE3L3BsgJN2ALnrZCHpJdZeONI6fmSAf-5XiUI-ArZ2u1n1s4GwoPr_UbWrmWCzxI754NzPK_lsR2rOANf8g7_GZvFTQVckdHpToCOD8gPA8KsPEHVVaa_IXKRrjHgdWYY7JJomzN22GUOdP4bAi2fftve9lGhhhcTzUrGw-sbt06IU5PAdvsrf7fs7biXmLdCdjKNyaMqYd3ubHj2E"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Carlos Mendez</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">EMP-44911</span>
+</div>
+</div>
+</td>
+<td class="p-space-sm">
+<div class="flex flex-col">
+<span class="font-medium text-on-surface">Facilities Logistics</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Berlin R&amp;D Base</span>
+</div>
+</td>
+<td class="p-space-sm text-right font-medium">152.0h</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-label-sm font-label-sm font-semibold">18.5h</span>
+</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 text-label-sm font-label-sm font-bold">2.0h</span>
+</td>
+<td class="p-space-sm text-right font-bold text-on-surface">$5,430.00</td>
+<td class="p-space-sm text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> Synced with SAP
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md text-right">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" title="Inspect Timesheet Ledger" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 6: Rachel Adams -->
+<tr class="hover:bg-surface-container-low transition-colors cursor-pointer">
+<td class="p-space-sm pl-space-md">
+<input class="w-3.5 h-3.5 rounded text-secondary focus:ring-0 cursor-pointer" type="checkbox"/>
+</td>
+<td class="p-space-sm">
+<div class="flex items-center gap-space-sm">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Portrait of Rachel Adams, a Caucasian female customer operations manager in black blazer, modern glass partitioned executive office" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDQIUDzp6mLc_mtdGzcyXH5bjks70V34KE5l6hGyBKzh211oUstEQzLDxItKnGGYMoBcHDskZ0E6TOcQLWGKzpSWhWa1wraPlaD3pHBRr10r5ZFtx4JPyedoNtSXeefx7boQGetr1TFHVQqdsW8XuijwCEOYBQNyOQ3Bg26kT09aFZbbQm64rZ_RfINCL8SHD26rberRV8ZLePGXvnm8-PNRUlwBhdyYnF0T4QODlE"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate">Rachel Adams</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">EMP-81093</span>
+</div>
+</div>
+</td>
+<td class="p-space-sm">
+<div class="flex flex-col">
+<span class="font-medium text-on-surface">Customer Support</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">NYC HQ • Campus A</span>
+</div>
+</td>
+<td class="p-space-sm text-right font-medium">160.0h</td>
+<td class="p-space-sm text-right">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-label-sm font-label-sm font-semibold">4.0h</span>
+</td>
+<td class="p-space-sm text-right text-on-surface-variant">—</td>
+<td class="p-space-sm text-right font-bold text-on-surface">$8,650.00</td>
+<td class="p-space-sm text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Validated • Ready
+                  </span>
+</td>
+<td class="p-space-sm pr-space-md text-right">
+<button class="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" title="Inspect Timesheet Ledger" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Ledger Footer & Batch Selection Operations -->
+<div class="p-space-md bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Selected 1 of 1,248 • Showing 1-6 of 1,248 records</span>
+<span class="text-outline-variant">|</span>
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container text-label-sm font-label-sm font-semibold shadow-sm transition-colors" type="button">
+                Batch Lock Timesheets
+              </button>
+<button class="px-2 py-1 rounded bg-secondary-container text-on-secondary-container hover:bg-secondary-container/90 text-label-sm font-label-sm font-semibold transition-colors" type="button">
+                Mark Approved for Sync
+              </button>
+</div>
+</div>
+<!-- Pagination -->
+<div class="flex items-center gap-1">
+<button class="p-1 rounded bg-surface-container-lowest text-on-surface-variant hover:text-on-surface disabled:opacity-40" disabled="" type="button">
+<span class="material-symbols-outlined text-base">chevron_left</span>
+</button>
+<span class="px-2.5 py-0.5 rounded bg-secondary text-on-secondary text-label-sm font-label-sm font-semibold">1</span>
+<button class="px-2.5 py-0.5 rounded hover:bg-surface-container-lowest text-on-surface text-label-sm font-label-sm font-medium" type="button">2</button>
+<button class="px-2.5 py-0.5 rounded hover:bg-surface-container-lowest text-on-surface text-label-sm font-label-sm font-medium" type="button">3</button>
+<span class="text-on-surface-variant text-label-sm font-label-sm">...</span>
+<button class="px-2.5 py-0.5 rounded hover:bg-surface-container-lowest text-on-surface text-label-sm font-label-sm font-medium" type="button">208</button>
+<button class="p-1 rounded bg-surface-container-lowest text-on-surface-variant hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-base">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Section: Inspection & Audit Breakdown Drawer (4 Columns on XL) -->
+<div class="xl:col-span-4 flex flex-col gap-space-md">
+<!-- Employee Detailed Inspection Card -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm p-space-lg flex flex-col gap-space-md">
+<!-- Drawer Header -->
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-space-sm">
+<img class="w-12 h-12 rounded-full object-cover shrink-0" data-alt="Portrait of Marcus Vance, support specialist in dark blue crewneck, smiling gently in modern workplace setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDryTGykd_vPCmloHId2f9zZu2ihrQ82lxttQyIyps2bxFXKVDwmLTiIaAg1H7csG2Zy-GRPugj-0Qmpt8axySyYxkEQWBHNJvEq6pP6nWEovHIpXJFQqnJiEyx0ZSgl8h1dFuYAQcK0zV6t05MKYOHXkm_mIw5L2eT0ByiBoNSHHwHtnknp0TwQ5xJUD7l83SR6Nh2VWFnwa45-mdvK9rIWhGirA5E_nnZ3jiiCA8"/>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Marcus Vance</h3>
+<span class="px-1.5 py-0.2 rounded bg-surface-container text-secondary text-[10px] font-bold uppercase">EMP-88219</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant font-medium">L2 Support Specialist • NYC HQ (Support)</span>
+</div>
+</div>
+<span class="p-1 rounded bg-emerald-50 text-emerald-700 material-symbols-outlined text-base" title="Pre-Flight Check Passed">check_circle</span>
+</div>
+<!-- Compensation & Hour Breakdown Matrix -->
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm">
+<div class="flex items-center justify-between pb-space-xs">
+<span class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Compensation Breakdown</span>
+<span class="text-label-sm font-label-sm text-secondary font-semibold">Rate: $35.00/hr</span>
+</div>
+<div class="space-y-1.5 font-label-sm text-label-sm">
+<div class="flex justify-between items-center text-on-surface">
+<span>Regular Hours (160.0h @ $35.00)</span>
+<span class="font-semibold">$5,600.00</span>
+</div>
+<div class="flex justify-between items-center text-amber-800">
+<span class="flex items-center gap-1">
+<span>Overtime 1.5x (14.5h @ $52.50)</span>
+<span class="material-symbols-outlined text-xs" title="Emergency weekend escalation coverage">info</span>
+</span>
+<span class="font-semibold">$761.25</span>
+</div>
+<div class="flex justify-between items-center text-on-surface-variant">
+<span>Double-Time 2.0x (0.0h @ $70.00)</span>
+<span>$0.00</span>
+</div>
+<div class="flex justify-between items-center text-on-surface">
+<span>Paid Leave Accrual Credit (8.0h PTO)</span>
+<span class="font-semibold">$280.00</span>
+</div>
+</div>
+<!-- Total Gross Row -->
+<div class="pt-space-xs mt-space-xs flex items-center justify-between text-on-surface">
+<span class="font-label-md text-label-md font-bold">Total Gross Compensation</span>
+<span class="font-headline-sm text-headline-sm font-bold text-secondary">$6,641.25</span>
+</div>
+</div>
+<!-- Compliance & Policy Engine Audit Status -->
+<div class="flex flex-col gap-space-sm">
+<span class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Compliance &amp; Policy Checks</span>
+<div class="space-y-2">
+<!-- Meal Break Compliance -->
+<div class="p-space-sm rounded bg-surface-container flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-emerald-600 text-lg shrink-0 mt-0.5">verified</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm font-semibold text-on-surface">Mandatory Meal Break Penalty: 0 Violations</span>
+<span class="text-[11px] font-body-sm text-on-surface-variant">All breaks &gt;30m taken within the statutory 5h shift window.</span>
+</div>
+</div>
+<!-- Weekly Cap Limit -->
+<div class="p-space-sm rounded bg-surface-container flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-emerald-600 text-lg shrink-0 mt-0.5">verified</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm font-semibold text-on-surface">Weekly Cap Limit (Max 60h): 46.5h Logged</span>
+<span class="text-[11px] font-body-sm text-on-surface-variant">Compliant with Enterprise Safety &amp; Fatigue Rules.</span>
+</div>
+</div>
+<!-- OT Authorization -->
+<div class="p-space-sm rounded bg-amber-50 text-amber-900 flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-amber-600 text-lg shrink-0 mt-0.5">shield_person</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm font-semibold text-amber-900">Overtime Authorization Verified</span>
+<span class="text-[11px] font-body-sm text-amber-800">Approved by Rachel Adams (Support Lead) on Oct 24 • Ref #OT-882</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Pre-Flight Export Destination Selector -->
+<div class="flex flex-col gap-space-sm">
+<span class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Pre-Flight Export Target</span>
+<div class="grid grid-cols-2 gap-space-xs">
+<label class="flex items-center gap-2 p-2 rounded bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
+<input checked="" class="w-3.5 h-3.5 text-secondary focus:ring-0" name="export-target" type="radio"/>
+<div class="flex flex-col min-w-0">
+<span class="text-label-sm font-label-sm font-semibold text-on-surface">ADP Workforce</span>
+<span class="text-[10px] text-on-surface-variant">API Connector</span>
+</div>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
+<input class="w-3.5 h-3.5 text-secondary focus:ring-0" name="export-target" type="radio"/>
+<div class="flex flex-col min-w-0">
+<span class="text-label-sm font-label-sm font-semibold text-on-surface">Workday HCM</span>
+<span class="text-[10px] text-on-surface-variant">SOAP / REST</span>
+</div>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
+<input class="w-3.5 h-3.5 text-secondary focus:ring-0" name="export-target" type="radio"/>
+<div class="flex flex-col min-w-0">
+<span class="text-label-sm font-label-sm font-semibold text-on-surface">Gusto Pro</span>
+<span class="text-[10px] text-on-surface-variant">Sync Ready</span>
+</div>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
+<input class="w-3.5 h-3.5 text-secondary focus:ring-0" name="export-target" type="radio"/>
+<div class="flex flex-col min-w-0">
+<span class="text-label-sm font-label-sm font-semibold text-on-surface">NACHA / CSV</span>
+<span class="text-[10px] text-on-surface-variant">Ledger Format</span>
+</div>
+</label>
+</div>
+<!-- Ingestion Checkboxes -->
+<div class="space-y-1.5 pt-space-xs">
+<label class="flex items-center gap-2 text-label-sm font-label-sm text-on-surface-variant cursor-pointer">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary focus:ring-0" type="checkbox"/>
+<span>Include department cost-center allocations</span>
+</label>
+<label class="flex items-center gap-2 text-label-sm font-label-sm text-on-surface-variant cursor-pointer">
+<input checked="" class="w-3.5 h-3.5 rounded text-secondary focus:ring-0" type="checkbox"/>
+<span>Attach cryptographic supervisor audit trail</span>
+</label>
+<label class="flex items-center gap-2 text-label-sm font-label-sm text-on-surface-variant cursor-pointer">
+<input class="w-3.5 h-3.5 rounded text-secondary focus:ring-0" type="checkbox"/>
+<span>Generate mock tax deduction preview</span>
+</label>
+</div>
+</div>
+<!-- Action Panel Buttons -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<button class="w-full py-2.5 rounded bg-secondary hover:bg-secondary/90 text-on-secondary font-label-sm text-label-sm font-semibold transition-colors flex items-center justify-center gap-2 shadow-sm" type="button">
+<span class="material-symbols-outlined text-base">lock</span>
+<span>Lock &amp; Stage for Payroll Ingestion</span>
+</button>
+<button class="w-full py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm font-semibold transition-colors flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-base text-outline">picture_as_pdf</span>
+<span>Download Detailed Timesheet PDF</span>
+</button>
+<a class="text-center text-label-sm font-label-sm text-secondary hover:underline pt-1 flex items-center justify-center gap-1" href="#">
+<span class="material-symbols-outlined text-sm">open_in_new</span>
+<span>View Raw Biometric Punch Ledger</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

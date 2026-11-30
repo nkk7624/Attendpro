@@ -1,0 +1,101 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useEffect, useState } from 'react';
+import { ToastContainer } from './components/common/ToastContainer';
+import { AdminShell } from './components/layouts/AdminShell';
+import { AppProvider, useApp } from './context/AppContext';
+import { SignInPage } from './pages/SignInPage';
+import { AdminCalendarPage } from './pages/admin/AdminCalendarPage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminEmployeesPage } from './pages/admin/AdminEmployeesPage';
+import { AdminLeavePage } from './pages/admin/AdminLeavePage';
+import { AdminQrPage } from './pages/admin/AdminQrPage';
+import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminSettingsPage } from './pages/admin/AdminSecondaryPages';
+import { EmployeePortalPage } from './pages/employee/EmployeePortalPage';
+
+const AppRouter: React.FC = () => {
+  const { route, navigate, employees } = useApp();
+  const [selectedCalendarEmpCode, setSelectedCalendarEmpCode] = useState<string>(
+    employees[0]?.empCode || 'EMP-101'
+  );
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [route]);
+
+  const openEmployeeCalendar = (empCode: string) => {
+    setSelectedCalendarEmpCode(empCode);
+    navigate('admin-calendar');
+  };
+
+  const renderPage = () => {
+    switch (route) {
+      case 'signin':
+        return <SignInPage />;
+      case 'employee-portal':
+        return <EmployeePortalPage />;
+      case 'admin-employees':
+        return (
+          <AdminShell>
+            <AdminEmployeesPage onOpenEmployeeCalendar={openEmployeeCalendar} />
+          </AdminShell>
+        );
+      case 'admin-calendar':
+        return (
+          <AdminShell>
+            <AdminCalendarPage initialEmpCode={selectedCalendarEmpCode} />
+          </AdminShell>
+        );
+      case 'admin-qr':
+        return (
+          <AdminShell>
+            <AdminQrPage />
+          </AdminShell>
+        );
+      case 'admin-leave':
+        return (
+          <AdminShell>
+            <AdminLeavePage />
+          </AdminShell>
+        );
+      case 'admin-reports':
+        return (
+          <AdminShell>
+            <AdminReportsPage onOpenEmployeeCalendar={openEmployeeCalendar} />
+          </AdminShell>
+        );
+      case 'admin-settings':
+        return (
+          <AdminShell>
+            <AdminSettingsPage />
+          </AdminShell>
+        );
+      case 'admin-dashboard':
+      default:
+        return (
+          <AdminShell>
+            <AdminDashboardPage onOpenEmployeeCalendar={openEmployeeCalendar} />
+          </AdminShell>
+        );
+    }
+  };
+
+  return (
+    <>
+      {renderPage()}
+      <ToastContainer />
+    </>
+  );
+};
+
+export default function App() {
+  return (
+    <AppProvider>
+      <AppRouter />
+    </AppProvider>
+  );
+}

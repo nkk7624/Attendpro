@@ -1,0 +1,6 @@
+{
+  "name": "AttendPro",
+  "description": "Simple team attendance, clock-in, shift schedules, time off approvals, and payroll export in one place.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
