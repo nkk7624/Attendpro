@@ -45,7 +45,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
           'department', 'location', 'joiningDate', 'status', 'avatarUrl', 'shift',
-          'shiftStart', 'shiftEnd', 'customWorkHours', 'weekOffDays', 'leaveBalances'
+          'shiftStart', 'shiftEnd', 'customWorkHours', 'weekOffDays', 'leaveBalances',
+          'dailyRate', 'otHourlyRate', 'payrollSharedMonths'
         ])
         && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
         && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
@@ -70,7 +71,10 @@ service cloud.firestore {
         && data.leaveBalances.keys().hasAll(['paid', 'sick', 'casual'])
         && data.leaveBalances.paid is number
         && data.leaveBalances.sick is number
-        && data.leaveBalances.casual is number;
+        && data.leaveBalances.casual is number
+        && (!('dailyRate' in data) || (data.dailyRate is number && data.dailyRate >= 0 && data.dailyRate <= 1000000))
+        && (!('otHourlyRate' in data) || (data.otHourlyRate is number && data.otHourlyRate >= 0 && data.otHourlyRate <= 100000))
+        && (!('payrollSharedMonths' in data) || (data.payrollSharedMonths is list && data.payrollSharedMonths.size() <= 60 && (data.payrollSharedMonths.size() == 0 || data.payrollSharedMonths[0] is string)));
     }
 
     function isValidAttendance(data) {

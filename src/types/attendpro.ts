@@ -66,6 +66,9 @@ export interface EmployeeProfile {
     sick: number;
     casual: number;
   };
+  dailyRate?: number;        // Per-day pay rate in INR
+  otHourlyRate?: number;     // Overtime pay rate per hour in INR
+  payrollSharedMonths?: string[]; // YYYY-MM months shared with the employee
 }
 
 export interface DailyAttendanceEntry {

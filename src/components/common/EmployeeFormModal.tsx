@@ -37,6 +37,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
   const [paidLeave, setPaidLeave] = useState(12);
   const [sickLeave, setSickLeave] = useState(6);
   const [casualLeave, setCasualLeave] = useState(5);
+  const [dailyRate, setDailyRate] = useState<number>(0);
+  const [otHourlyRate, setOtHourlyRate] = useState<number>(0);
   const [recalcOt, setRecalcOt] = useState(true);
 
   useEffect(() => {
@@ -59,6 +61,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       setPaidLeave(employee.leaveBalances.paid);
       setSickLeave(employee.leaveBalances.sick);
       setCasualLeave(employee.leaveBalances.casual);
+      setDailyRate(employee.dailyRate ?? 0);
+      setOtHourlyRate(employee.otHourlyRate ?? 0);
       setRecalcOt(true);
     } else {
       const nextNum = 101 + employees.length;
@@ -79,6 +83,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       setPaidLeave(12);
       setSickLeave(6);
       setCasualLeave(5);
+      setDailyRate(0);
+      setOtHourlyRate(0);
     }
   }, [open, employee, employees.length]);
 
@@ -132,6 +138,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
             sick: Math.max(0, Number(sickLeave) || 0),
             casual: Math.max(0, Number(casualLeave) || 0),
           },
+          dailyRate: Math.max(0, Number(dailyRate) || 0),
+          otHourlyRate: Math.max(0, Number(otHourlyRate) || 0),
         },
         recalcOt
       );
@@ -157,6 +165,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
           sick: Math.max(0, Number(sickLeave) || 0),
           casual: Math.max(0, Number(casualLeave) || 0),
         },
+        dailyRate: Math.max(0, Number(dailyRate) || 0),
+        otHourlyRate: Math.max(0, Number(otHourlyRate) || 0),
       });
       if (ok) onClose();
     }
@@ -443,6 +453,46 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
                     className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono"
                   />
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Payroll Rates */}
+          <div className="pt-3 border-t border-slate-200">
+            <div className="mb-2">
+              <h3 className="text-sm font-display font-bold text-slate-900">
+                Payroll Rates (INR ₹)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Used to calculate whole-month salary: (Present + 0.5 &times; Half Day) &times; Per-Day Rate + (OT Hours &times; OT Rate/Hr).
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Per-Day Rate (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="10"
+                  value={dailyRate}
+                  onChange={(e) => setDailyRate(Number(e.target.value))}
+                  placeholder="e.g. 950"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">OT Rate / Hour (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step="5"
+                  value={otHourlyRate}
+                  onChange={(e) => setOtHourlyRate(Number(e.target.value))}
+                  placeholder="e.g. 180"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                />
               </div>
             </div>
           </div>

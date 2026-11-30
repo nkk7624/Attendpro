@@ -90,6 +90,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     customWorkHours: 8.5,
     weekOffDays: [0],
     leaveBalances: { paid: 12, sick: 6, casual: 5 },
+    dailyRate: 950,
+    otHourlyRate: 180,
+    payrollSharedMonths: ['2026-11'],
   },
   {
     id: `emp-${DEMO_ADMIN_ID}-2`,
@@ -112,6 +115,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     customWorkHours: 8.5,
     weekOffDays: [0],
     leaveBalances: { paid: 10, sick: 5, casual: 4 },
+    dailyRate: 1100,
+    otHourlyRate: 200,
+    payrollSharedMonths: ['2026-11'],
   },
   {
     id: `emp-${DEMO_ADMIN_ID}-3`,
@@ -134,6 +140,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     customWorkHours: 7.0,
     weekOffDays: [0, 6],
     leaveBalances: { paid: 14, sick: 7, casual: 6 },
+    dailyRate: 1350,
+    otHourlyRate: 250,
+    payrollSharedMonths: ['2026-11'],
   },
   {
     id: `emp-${DEMO_ADMIN_ID}-4`,
@@ -156,6 +165,8 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     customWorkHours: 8.0,
     weekOffDays: [0],
     leaveBalances: { paid: 9, sick: 6, casual: 3 },
+    dailyRate: 900,
+    otHourlyRate: 165,
   },
   {
     id: `emp-${DEMO_ADMIN_ID}-5`,
@@ -178,6 +189,8 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     customWorkHours: 8.5,
     weekOffDays: [0],
     leaveBalances: { paid: 11, sick: 4, casual: 5 },
+    dailyRate: 1200,
+    otHourlyRate: 220,
   },
   {
     id: `emp-${DEMO_ADMIN_ID}-6`,
@@ -200,6 +213,8 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     customWorkHours: 7.5,
     weekOffDays: [0, 6],
     leaveBalances: { paid: 8, sick: 6, casual: 4 },
+    dailyRate: 1000,
+    otHourlyRate: 190,
   },
 ];
 

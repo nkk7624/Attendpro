@@ -5,11 +5,18 @@ import { EmployeeCalendarGrid } from '../../components/common/EmployeeCalendarGr
 import { QrScannerModal } from '../../components/common/QrScannerModal';
 import { useApp } from '../../context/AppContext';
 import {
+  buildEmployeeMonthlySummaryRow,
+  exportEmployeePayslipExcel,
+  exportEmployeePayslipPdf,
+  formatInr,
+} from '../../utils/reportExport';
+import {
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
   getIstNowString,
   getIstTodayIso,
+  getMonthLabel,
   SHIFT_DEFINITIONS,
   WEEKDAY_NAMES,
 } from '../../utils/shiftEngine';
@@ -21,9 +28,12 @@ export const EmployeePortalPage: React.FC = () => {
     viewedEmployeeCode,
     lookupEmployeeById,
     getTrackedEntriesForEmployee,
+    getMonthEntriesForEmployee,
+    orgSettings,
     leaveRequests,
     liveScans,
     adminSession,
+    addToast,
     navigate,
     signOut,
   } = useApp();
@@ -33,8 +43,9 @@ export const EmployeePortalPage: React.FC = () => {
   const [showEmployerInput, setShowEmployerInput] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState('');
-  const [activeTab, setActiveTab] = useState<'attendance' | 'leave'>('attendance');
+  const [activeTab, setActiveTab] = useState<'attendance' | 'leave' | 'payroll'>('attendance');
   const [yearMonth, setYearMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
+  const [selectedPayMonth, setSelectedPayMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
   const [istClock, setIstClock] = useState(() => getIstNowString());
   const [scannerOpen, setScannerOpen] = useState(false);
 
@@ -75,6 +86,29 @@ export const EmployeePortalPage: React.FC = () => {
     if (!employee) return [];
     return liveScans.filter((s) => s.empCode === employee.empCode).slice(0, 5);
   }, [employee, liveScans]);
+
+  const sharedPayrollMonths = useMemo(() => {
+    if (!employee || !Array.isArray(employee.payrollSharedMonths)) return [];
+    return [...employee.payrollSharedMonths].sort((a, b) => b.localeCompare(a));
+  }, [employee]);
+
+  useEffect(() => {
+    if (sharedPayrollMonths.length > 0 && !sharedPayrollMonths.includes(selectedPayMonth)) {
+      setSelectedPayMonth(sharedPayrollMonths[0]);
+    }
+  }, [selectedPayMonth, sharedPayrollMonths]);
+
+  const activePayslipRow = useMemo(() => {
+    if (!employee || sharedPayrollMonths.length === 0) return null;
+    const targetMonth = sharedPayrollMonths.includes(selectedPayMonth)
+      ? selectedPayMonth
+      : sharedPayrollMonths[0];
+    const entries = getMonthEntriesForEmployee(employee.empCode, targetMonth);
+    return {
+      month: targetMonth,
+      row: buildEmployeeMonthlySummaryRow(employee, entries),
+    };
+  }, [employee, getMonthEntriesForEmployee, selectedPayMonth, sharedPayrollMonths]);
 
   const suggestedAction: 'Clock In' | 'Clock Out' =
     todayEntry?.checkIn && !todayEntry.checkOut
@@ -348,7 +382,7 @@ export const EmployeePortalPage: React.FC = () => {
             )}
 
             {/* Tabs */}
-            <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
               <button
                 type="button"
                 onClick={() => setActiveTab('attendance')}
@@ -367,6 +401,20 @@ export const EmployeePortalPage: React.FC = () => {
               >
                 Leave Balance &amp; Status ({myLeaves.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('payroll')}
+                className={`px-4 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'payroll' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                <span>Payroll &amp; Payslips</span>
+                {sharedPayrollMonths.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    {sharedPayrollMonths.length}
+                  </span>
+                )}
+              </button>
             </div>
 
             {activeTab === 'attendance' ? (
@@ -377,6 +425,168 @@ export const EmployeePortalPage: React.FC = () => {
                 editable={false}
                 onlyTracked={true}
               />
+            ) : activeTab === 'payroll' ? (
+              <div className="flex flex-col gap-5">
+                {activePayslipRow ? (
+                  <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-display font-bold text-base text-slate-900">
+                          Shared Monthly Payslip · {getMonthLabel(activePayslipRow.month)}
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Published by your Employer Admin ({orgSettings.companyName})
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {sharedPayrollMonths.length > 1 && (
+                          <select
+                            value={activePayslipRow.month}
+                            onChange={(e) => setSelectedPayMonth(e.target.value)}
+                            className="h-9 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+                          >
+                            {sharedPayrollMonths.map((m) => (
+                              <option key={m} value={m}>
+                                {getMonthLabel(m)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            exportEmployeePayslipExcel(
+                              activePayslipRow.row,
+                              activePayslipRow.month,
+                              orgSettings
+                            );
+                            addToast({
+                              title: 'Payslip Excel Downloaded',
+                              description: `Saved payslip for ${getMonthLabel(activePayslipRow.month)}.`,
+                              tone: 'success',
+                            });
+                          }}
+                          className="px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <span className="material-symbols-outlined text-base">table_view</span>
+                          <span>Download Excel</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            exportEmployeePayslipPdf(
+                              activePayslipRow.row,
+                              activePayslipRow.month,
+                              orgSettings
+                            );
+                            addToast({
+                              title: 'Payslip PDF Downloaded',
+                              description: `Saved payslip PDF for ${getMonthLabel(activePayslipRow.month)}.`,
+                              tone: 'success',
+                            });
+                          }}
+                          className="px-3.5 py-2 rounded-lg bg-secondary hover:bg-secondary-container text-white text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <span className="material-symbols-outlined text-base">picture_as_pdf</span>
+                          <span>Download PDF</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-5 flex flex-col gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                          <div className="text-xs text-slate-500">Payable Days</div>
+                          <div className="text-xl font-display font-bold text-slate-900 font-mono tabular-nums mt-1">
+                            {activePayslipRow.row.payableDays}d
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                            {activePayslipRow.row.presentDays}P · {activePayslipRow.row.halfDays}H · {activePayslipRow.row.absentDays}A
+                          </div>
+                        </div>
+
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                          <div className="text-xs text-slate-500">Worked &amp; OT Hours</div>
+                          <div className="text-xl font-display font-bold text-secondary font-mono tabular-nums mt-1">
+                            {formatHoursLabel(activePayslipRow.row.totalWorkedHours)}
+                          </div>
+                          <div className="text-[11px] text-amber-700 font-mono font-semibold mt-0.5">
+                            OT: +{formatHoursLabel(activePayslipRow.row.otHours)}
+                          </div>
+                        </div>
+
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                          <div className="text-xs text-slate-500">Base Pay + OT Pay</div>
+                          <div className="text-sm font-mono font-bold text-slate-900 tabular-nums mt-1.5">
+                            {formatInr(activePayslipRow.row.basePay)}
+                          </div>
+                          <div className="text-xs font-mono font-semibold text-amber-700 mt-0.5">
+                            + {formatInr(activePayslipRow.row.otPay)} OT
+                          </div>
+                        </div>
+
+                        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+                          <div className="text-xs font-semibold text-emerald-800">Total Earning</div>
+                          <div className="text-2xl font-display font-bold text-emerald-700 font-mono tabular-nums mt-1">
+                            {formatInr(activePayslipRow.row.totalEarning)}
+                          </div>
+                          <div className="text-[11px] text-emerald-700 mt-0.5">
+                            Net Monthly Payout
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-sm">
+                        <div className="px-4 py-3 flex items-center justify-between">
+                          <div>
+                            <div className="font-semibold text-slate-900">Regular / Day Rate Pay</div>
+                            <div className="text-xs text-slate-500 font-mono">
+                              {activePayslipRow.row.payableDays} payable days &times;{' '}
+                              {formatInr(activePayslipRow.row.dailyRate)} / day
+                            </div>
+                          </div>
+                          <div className="font-mono font-bold text-slate-900">
+                            {formatInr(activePayslipRow.row.basePay)}
+                          </div>
+                        </div>
+
+                        <div className="px-4 py-3 flex items-center justify-between">
+                          <div>
+                            <div className="font-semibold text-slate-900">Overtime (OT) Earnings</div>
+                            <div className="text-xs text-slate-500 font-mono">
+                              {activePayslipRow.row.otHours.toFixed(2)} OT hrs &times;{' '}
+                              {formatInr(activePayslipRow.row.otHourlyRate)} / hr
+                            </div>
+                          </div>
+                          <div className="font-mono font-bold text-amber-700">
+                            {formatInr(activePayslipRow.row.otPay)}
+                          </div>
+                        </div>
+
+                        <div className="px-4 py-3.5 bg-emerald-50/60 flex items-center justify-between">
+                          <div className="font-display font-bold text-emerald-900">
+                            Total Monthly Earning
+                          </div>
+                          <div className="font-display font-bold text-lg font-mono text-emerald-700">
+                            {formatInr(activePayslipRow.row.totalEarning)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-white border border-slate-200 rounded-xl p-10 text-center flex flex-col items-center gap-2">
+                    <span className="material-symbols-outlined text-3xl text-slate-400">receipt_long</span>
+                    <div className="text-sm font-semibold text-slate-900">
+                      No Payslips Shared Yet
+                    </div>
+                    <p className="text-xs text-slate-500 max-w-md">
+                      Once your Employer Admin calculates and shares a monthly payroll from Reports &amp; Payroll, your earnings breakdown and downloadable PDF/Excel payslip will appear here.
+                    </p>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="flex flex-col gap-5">
                 {/* Leave Balances */}

@@ -237,6 +237,10 @@ interface AppContextValue {
     updates: Partial<EmployeeProfile>,
     recalculateOt?: boolean
   ) => void;
+  updateEmployeePayroll: (empId: string, dailyRate: number, otHourlyRate: number) => void;
+  bulkUpdatePayrollRates: (dailyRate: number, otHourlyRate: number, onlyUnset?: boolean) => void;
+  sharePayrollWithEmployee: (empId: string, yearMonth: string) => void;
+  shareAllPayrollsForMonth: (yearMonth: string) => void;
   deleteEmployee: (empId: string) => void;
   getMonthEntriesForEmployee: (empCode: string, yearMonth: string) => DailyAttendanceEntry[];
   getTrackedEntriesForEmployee: (empCode: string, yearMonth: string) => DailyAttendanceEntry[];
@@ -923,6 +927,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .map((p) => p[0]?.toUpperCase() || '')
           .join('') || 'EM';
 
+      const safeDailyRate = Math.max(0, Math.min(1000000, Number(payload.dailyRate) || 0));
+      const safeOtRate = Math.max(0, Math.min(100000, Number(payload.otHourlyRate) || 0));
+
       const newEmp: EmployeeProfile = {
         ...payload,
         id: `emp-${ownerAdminId}-${Date.now()}`,
@@ -931,6 +938,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         empCode: normalizedCode,
         initials,
         avatarUrl: payload.avatarUrl || AVATARS.sarah,
+        dailyRate: safeDailyRate,
+        otHourlyRate: safeOtRate,
+        payrollSharedMonths: Array.isArray(payload.payrollSharedMonths)
+          ? Array.from(new Set(payload.payrollSharedMonths.filter((m) => typeof m === 'string' && m.length > 0))).slice(-60)
+          : undefined,
       };
 
       setEmployees((prev) => [newEmp, ...prev]);
@@ -976,12 +988,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const nextOwnerEmpKey = makeOwnerEmpKey(ownerAdminId, nextCode);
+      const nextDailyRate =
+        updates.dailyRate !== undefined
+          ? Math.max(0, Math.min(1000000, Number(updates.dailyRate) || 0))
+          : existing.dailyRate;
+      const nextOtRate =
+        updates.otHourlyRate !== undefined
+          ? Math.max(0, Math.min(100000, Number(updates.otHourlyRate) || 0))
+          : existing.otHourlyRate;
       const nextEmp: EmployeeProfile = {
         ...existing,
         ...updates,
         ownerAdminId,
         ownerEmpKey: nextOwnerEmpKey,
         empCode: nextCode,
+        dailyRate: nextDailyRate,
+        otHourlyRate: nextOtRate,
         initials: updates.name
           ? updates.name
               .trim()
@@ -1093,6 +1115,143 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     },
     [addToast, attendance, employees, leaveRequests, session.adminSession]
+  );
+
+  const updateEmployeePayroll = useCallback(
+    (empId: string, dailyRate: number, otHourlyRate: number) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId) return;
+      const existing = employees.find((e) => e.id === empId && e.ownerAdminId === ownerAdminId);
+      if (!existing) return;
+
+      const safeDailyRate = Math.max(0, Math.min(1000000, Math.round((Number(dailyRate) || 0) * 100) / 100));
+      const safeOtRate = Math.max(0, Math.min(100000, Math.round((Number(otHourlyRate) || 0) * 100) / 100));
+      const nextEmp: EmployeeProfile = {
+        ...existing,
+        dailyRate: safeDailyRate,
+        otHourlyRate: safeOtRate,
+      };
+
+      setEmployees((prev) => prev.map((e) => (e.id === empId ? nextEmp : e)));
+      void setDoc(doc(db, 'employees', nextEmp.id), stripUndefined({ ...nextEmp })).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `employees/${empId}`)
+      );
+
+      addToast({
+        title: 'Payroll Rates Saved',
+        description: `${existing.name} (${existing.empCode}): ₹${safeDailyRate}/day · ₹${safeOtRate}/hr OT.`,
+        tone: 'success',
+      });
+    },
+    [addToast, employees, session.adminSession]
+  );
+
+  const bulkUpdatePayrollRates = useCallback(
+    (dailyRate: number, otHourlyRate: number, onlyUnset = false) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId) return;
+
+      const safeDailyRate = Math.max(0, Math.min(1000000, Math.round((Number(dailyRate) || 0) * 100) / 100));
+      const safeOtRate = Math.max(0, Math.min(100000, Math.round((Number(otHourlyRate) || 0) * 100) / 100));
+
+      const updatedList: EmployeeProfile[] = [];
+      const nextEmployees = employees.map((emp) => {
+        if (emp.ownerAdminId !== ownerAdminId) return emp;
+        const shouldSkip =
+          onlyUnset && ((emp.dailyRate ?? 0) > 0 || (emp.otHourlyRate ?? 0) > 0);
+        if (shouldSkip) return emp;
+        const updated: EmployeeProfile = {
+          ...emp,
+          dailyRate: safeDailyRate,
+          otHourlyRate: safeOtRate,
+        };
+        updatedList.push(updated);
+        return updated;
+      });
+
+      if (updatedList.length === 0) {
+        addToast({
+          title: 'No Employees Updated',
+          description: 'All employees already have custom rates configured.',
+          tone: 'info',
+        });
+        return;
+      }
+
+      setEmployees(nextEmployees);
+      const batch = writeBatch(db);
+      for (const emp of updatedList.slice(0, 300)) {
+        batch.set(doc(db, 'employees', emp.id), stripUndefined({ ...emp }));
+      }
+      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
+
+      addToast({
+        title: 'Payroll Rates Applied',
+        description: `Updated ₹${safeDailyRate}/day & ₹${safeOtRate}/hr OT for ${updatedList.length} employees.`,
+        tone: 'success',
+      });
+    },
+    [addToast, employees, session.adminSession]
+  );
+
+  const sharePayrollWithEmployee = useCallback(
+    (empId: string, yearMonth: string) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId) return;
+      const existing = employees.find((e) => e.id === empId && e.ownerAdminId === ownerAdminId);
+      if (!existing) return;
+
+      const existingMonths = Array.isArray(existing.payrollSharedMonths)
+        ? existing.payrollSharedMonths.filter((m) => typeof m === 'string' && m.length > 0)
+        : [];
+      const nextMonths = Array.from(new Set([...existingMonths, yearMonth])).sort().slice(-60);
+      const nextEmp: EmployeeProfile = {
+        ...existing,
+        payrollSharedMonths: nextMonths,
+      };
+
+      setEmployees((prev) => prev.map((e) => (e.id === empId ? nextEmp : e)));
+      void setDoc(doc(db, 'employees', nextEmp.id), stripUndefined({ ...nextEmp })).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `employees/${empId}`)
+      );
+    },
+    [employees, session.adminSession]
+  );
+
+  const shareAllPayrollsForMonth = useCallback(
+    (yearMonth: string) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId) return;
+
+      const updatedList: EmployeeProfile[] = [];
+      const nextEmployees = employees.map((emp) => {
+        if (emp.ownerAdminId !== ownerAdminId) return emp;
+        const existingMonths = Array.isArray(emp.payrollSharedMonths)
+          ? emp.payrollSharedMonths.filter((m) => typeof m === 'string' && m.length > 0)
+          : [];
+        if (existingMonths.includes(yearMonth)) return emp;
+        const nextMonths = Array.from(new Set([...existingMonths, yearMonth])).sort().slice(-60);
+        const updated: EmployeeProfile = { ...emp, payrollSharedMonths: nextMonths };
+        updatedList.push(updated);
+        return updated;
+      });
+
+      if (updatedList.length > 0) {
+        setEmployees(nextEmployees);
+        const batch = writeBatch(db);
+        for (const emp of updatedList.slice(0, 300)) {
+          batch.set(doc(db, 'employees', emp.id), stripUndefined({ ...emp }));
+        }
+        void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
+      }
+
+      addToast({
+        title: 'Payslips Shared with Employees',
+        description: `Employees can now view and download their ${yearMonth} payslip in their Employee Dashboard.`,
+        tone: 'success',
+      });
+    },
+    [addToast, employees, session.adminSession]
   );
 
   const deleteEmployee = useCallback(
@@ -1723,6 +1882,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateOrgSettings,
       addEmployee,
       updateEmployee,
+      updateEmployeePayroll,
+      bulkUpdatePayrollRates,
+      sharePayrollWithEmployee,
+      shareAllPayrollsForMonth,
       deleteEmployee,
       getMonthEntriesForEmployee,
       getTrackedEntriesForEmployee,
@@ -1754,6 +1917,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateOrgSettings,
       addEmployee,
       updateEmployee,
+      updateEmployeePayroll,
+      bulkUpdatePayrollRates,
+      sharePayrollWithEmployee,
+      shareAllPayrollsForMonth,
       deleteEmployee,
       getMonthEntriesForEmployee,
       getTrackedEntriesForEmployee,
