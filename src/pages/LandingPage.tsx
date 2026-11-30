@@ -10,7 +10,6 @@ export const LandingPage: React.FC = () => {
     signInWithAdminCredentials,
     lookupEmployeeById,
     rememberedAdminIds,
-    employees,
     orgSettings,
     dbReady,
   } = useApp();
@@ -31,8 +30,10 @@ export const LandingPage: React.FC = () => {
   const [signupConfirm, setSignupConfirm] = useState('');
   const [showSignupPw, setShowSignupPw] = useState(false);
 
-  // Employee Login state
-  const [empCode, setEmpCode] = useState(employees[0]?.empCode || 'EMP-101');
+  // Employee Login state (no cross-admin chip list)
+  const [empCode, setEmpCode] = useState('');
+  const [employerAdminId, setEmployerAdminId] = useState('');
+  const [showEmployerField, setShowEmployerField] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -80,12 +81,17 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const handleEmployeeLogin = (e: React.FormEvent) => {
+  const handleEmployeeLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    const ok = lookupEmployeeById(empCode);
-    if (!ok) {
-      setErrorMsg(`Employee ID "${empCode}" not found. Check with your Admin or pick a sample ID below.`);
+    setSubmitting(true);
+    const res = await lookupEmployeeById(empCode, showEmployerField ? employerAdminId : undefined);
+    setSubmitting(false);
+    if (!res.ok) {
+      if (res.ambiguous) {
+        setShowEmployerField(true);
+      }
+      setErrorMsg(res.message);
     }
   };
 
@@ -153,7 +159,7 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-                Admins create one saved ID and password to manage every employee&apos;s profile, custom daily work hours, Shift A/B/C schedules, overtime, leave approvals, and PDF/Excel reports. Employees log in with their Employee ID only to view their attendance calendar and scan office QR codes for In &amp; Out time.
+                Each Admin creates a private saved ID and password to manage only the employees they add—custom daily work hours, Shift A/B/C schedules, overtime, leave approvals, and PDF/Excel reports. Employees log in with their Employee ID to view their own attendance calendar and scan their employer&apos;s QR codes.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -460,42 +466,55 @@ export const LandingPage: React.FC = () => {
                   <form onSubmit={handleEmployeeLogin} className="flex flex-col gap-4 pt-1">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Employee ID (No password required)
+                        Employee ID (Given by your Employer Admin)
                       </label>
                       <input
                         type="text"
                         required
                         value={empCode}
                         onChange={(e) => setEmpCode(e.target.value)}
-                        placeholder="Enter Employee ID (e.g. EMP-101)"
+                        placeholder="Enter your Employee ID (e.g. EMP-101)"
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
                       />
                       <p className="text-[11px] text-slate-500 mt-1.5">
-                        View your calendar-wise Present, Absent, Week Off, Shift, Work Hours &amp; OT, and scan QR codes to record In Time and Out Time.
+                        View only your own tracked attendance, shifts, work hours &amp; OT, and scan your Admin&apos;s QR code for In &amp; Out time.
                       </p>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        Available Employee IDs:
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {employees.slice(0, 6).map((emp) => (
+                    {showEmployerField ? (
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Employer Admin ID
+                          </label>
                           <button
-                            key={emp.id}
                             type="button"
-                            onClick={() => setEmpCode(emp.empCode)}
-                            className={`px-2.5 py-1 rounded border text-xs font-mono transition-colors ${
-                              empCode.toUpperCase() === emp.empCode
-                                ? 'bg-secondary text-white border-secondary'
-                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                            }`}
+                            onClick={() => {
+                              setShowEmployerField(false);
+                              setEmployerAdminId('');
+                            }}
+                            className="text-[11px] text-slate-500 hover:text-slate-800"
                           >
-                            {emp.empCode}
+                            Hide
                           </button>
-                        ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={employerAdminId}
+                          onChange={(e) => setEmployerAdminId(e.target.value)}
+                          placeholder="Enter Admin ID (e.g. admin-01)"
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                        />
                       </div>
-                    </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowEmployerField(true)}
+                        className="text-[11px] font-medium text-secondary hover:underline w-fit text-left"
+                      >
+                        Optional: Specify Employer Admin ID
+                      </button>
+                    )}
 
                     {errorMsg && (
                       <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-lg">
@@ -505,9 +524,10 @@ export const LandingPage: React.FC = () => {
 
                     <button
                       type="submit"
-                      className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors"
+                      disabled={submitting}
+                      className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
                     >
-                      Open Employee Dashboard
+                      {submitting ? 'Finding Profile...' : 'Open Employee Dashboard'}
                     </button>
                   </form>
                 )}

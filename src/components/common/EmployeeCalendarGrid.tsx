@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { DailyAttendanceEntry, DayAttendanceStatus, EmployeeProfile } from '../../types/attendpro';
 import {
-  calculateOtHours,
   calculateWorkedFromTimes,
+  classifyAttendanceFromHours,
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
@@ -18,6 +18,7 @@ interface EmployeeCalendarGridProps {
   yearMonth: string;
   onChangeMonth: (nextYm: string) => void;
   editable: boolean;
+  onlyTracked?: boolean;
 }
 
 type StatusFilter = 'All' | DayAttendanceStatus | 'With OT';
@@ -25,8 +26,13 @@ type StatusFilter = 'All' | DayAttendanceStatus | 'With OT';
 const STATUS_STYLE: Record<DayAttendanceStatus, { badge: string; cell: string; icon: string }> = {
   Present: {
     badge: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    cell: 'bg-white border-slate-200 hover:border-emerald-300',
+    cell: 'bg-white border-emerald-200/80 hover:border-emerald-400',
     icon: 'check_circle',
+  },
+  'Half Day': {
+    badge: 'text-amber-700 bg-amber-50 border-amber-200',
+    cell: 'bg-amber-50/40 border-amber-200 hover:border-amber-300',
+    icon: 'contrast',
   },
   Absent: {
     badge: 'text-rose-700 bg-rose-50 border-rose-200',
@@ -45,31 +51,90 @@ const STATUS_STYLE: Record<DayAttendanceStatus, { badge: string; cell: string; i
   },
 };
 
+function hasWorkedData(entry: DailyAttendanceEntry): boolean {
+  return (
+    entry.status === 'Present' ||
+    entry.status === 'Half Day' ||
+    (entry.status === 'Absent' && (Boolean(entry.checkIn) || entry.workedHours > 0))
+  );
+}
+
 export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
   employee,
   yearMonth,
   onChangeMonth,
   editable,
+  onlyTracked = false,
 }) => {
-  const { getMonthEntriesForEmployee, updateAttendanceDay } = useApp();
+  const { getMonthEntriesForEmployee, getTrackedEntriesForEmployee, updateAttendanceDay } = useApp();
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
   const [filter, setFilter] = useState<StatusFilter>('All');
   const [selectedDate, setSelectedDate] = useState<string>(() => `${yearMonth}-01`);
 
-  const entries = useMemo(
-    () => getMonthEntriesForEmployee(employee.empCode, yearMonth),
-    [employee.empCode, getMonthEntriesForEmployee, yearMonth]
+  const trackedEntries = useMemo(
+    () =>
+      onlyTracked
+        ? getTrackedEntriesForEmployee(employee.empCode, yearMonth)
+        : getMonthEntriesForEmployee(employee.empCode, yearMonth),
+    [employee.empCode, getMonthEntriesForEmployee, getTrackedEntriesForEmployee, onlyTracked, yearMonth]
   );
 
-  // Keep selectedDate synced inside current yearMonth
-  useEffect(() => {
-    if (!selectedDate.startsWith(yearMonth) && entries.length > 0) {
-      setSelectedDate(entries[0].date);
+  const entryByDate = useMemo(() => {
+    const map = new Map<string, DailyAttendanceEntry>();
+    for (const item of trackedEntries) {
+      map.set(item.date, item);
     }
-  }, [entries, selectedDate, yearMonth]);
+    return map;
+  }, [trackedEntries]);
 
-  const selectedEntry: DailyAttendanceEntry | undefined =
-    entries.find((e) => e.date === selectedDate) ?? entries[0];
+  // All calendar dates in the selected month
+  const monthDates = useMemo(() => {
+    const [yStr, mStr] = yearMonth.split('-');
+    const year = Number(yStr);
+    const month = Number(mStr);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const dates: string[] = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      dates.push(`${yearMonth}-${String(day).padStart(2, '0')}`);
+    }
+    return dates;
+  }, [yearMonth]);
+
+  // Keep selectedDate pointing to a relevant tracked date when month changes
+  useEffect(() => {
+    if (onlyTracked) {
+      if (!selectedDate.startsWith(yearMonth) || !entryByDate.has(selectedDate)) {
+        const lastTracked = trackedEntries[trackedEntries.length - 1];
+        setSelectedDate(lastTracked ? lastTracked.date : `${yearMonth}-01`);
+      }
+    } else if (!selectedDate.startsWith(yearMonth)) {
+      const lastTracked = trackedEntries[trackedEntries.length - 1];
+      setSelectedDate(lastTracked ? lastTracked.date : `${yearMonth}-01`);
+    }
+  }, [entryByDate, onlyTracked, selectedDate, trackedEntries, yearMonth]);
+
+  const selectedSavedEntry = entryByDate.get(selectedDate);
+
+  // In editable (Admin) mode, allow selecting unmarked days too
+  const selectedEntry: DailyAttendanceEntry | undefined = useMemo(() => {
+    if (selectedSavedEntry) return selectedSavedEntry;
+    if (onlyTracked) return trackedEntries[trackedEntries.length - 1];
+    const weekday = new Date(`${selectedDate}T00:00:00`).getDay();
+    const isWeekOff = employee.weekOffDays.includes(weekday);
+    return {
+      id: `${employee.ownerAdminId}__${employee.empCode}-${selectedDate}`,
+      ownerAdminId: employee.ownerAdminId,
+      ownerEmpKey: employee.ownerEmpKey,
+      empCode: employee.empCode,
+      date: selectedDate,
+      status: isWeekOff ? 'Week Off' : 'Absent',
+      shift: employee.shift,
+      targetHours: employee.customWorkHours,
+      workedHours: 0,
+      otHours: 0,
+      note: isWeekOff ? 'Weekly off (not yet saved)' : 'Not marked yet',
+    };
+  }, [employee, onlyTracked, selectedDate, selectedSavedEntry, trackedEntries]);
 
   // Editor form state (used when editable === true)
   const [editStatus, setEditStatus] = useState<DayAttendanceStatus>('Present');
@@ -88,19 +153,21 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
     setEditWorkedHours(selectedEntry.workedHours);
     setEditOtHours(selectedEntry.otHours);
     setManualOt(Boolean(selectedEntry.otManualOverride));
-    setEditNote(selectedEntry.note || '');
-  }, [selectedEntry, employee.shiftStart, employee.shiftEnd]);
+    setEditNote(selectedSavedEntry ? selectedEntry.note || '' : '');
+  }, [selectedEntry, selectedSavedEntry, employee.shiftStart, employee.shiftEnd]);
 
   const stats = useMemo(() => {
     let present = 0;
+    let halfDay = 0;
     let absent = 0;
     let weekOff = 0;
     let leave = 0;
     let totalWorked = 0;
     let totalOt = 0;
 
-    for (const e of entries) {
+    for (const e of trackedEntries) {
       if (e.status === 'Present') present++;
+      if (e.status === 'Half Day') halfDay++;
       if (e.status === 'Absent') absent++;
       if (e.status === 'Week Off') weekOff++;
       if (e.status === 'Leave') leave++;
@@ -108,20 +175,22 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
       totalOt += e.otHours;
     }
     return {
+      trackedCount: trackedEntries.length,
       present,
+      halfDay,
       absent,
       weekOff,
       leave,
       totalWorked: Math.round(totalWorked * 100) / 100,
       totalOt: Math.round(totalOt * 100) / 100,
     };
-  }, [entries]);
+  }, [trackedEntries]);
 
   const filteredEntries = useMemo(() => {
-    if (filter === 'All') return entries;
-    if (filter === 'With OT') return entries.filter((e) => e.otHours > 0);
-    return entries.filter((e) => e.status === filter);
-  }, [entries, filter]);
+    if (filter === 'All') return trackedEntries;
+    if (filter === 'With OT') return trackedEntries.filter((e) => e.otHours > 0);
+    return trackedEntries.filter((e) => e.status === filter);
+  }, [trackedEntries, filter]);
 
   // Leading empty cells for calendar alignment (Sunday = 0)
   const leadingEmptyDays = useMemo(() => {
@@ -129,36 +198,67 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
     return new Date(y, (m || 1) - 1, 1).getDay();
   }, [yearMonth]);
 
+  const applyHourClassification = (worked: number) => {
+    const classified = classifyAttendanceFromHours(worked, employee.customWorkHours);
+    setEditStatus(classified.status);
+    if (!manualOt) {
+      setEditOtHours(classified.otHours);
+    }
+  };
+
   const handleTimeChange = (nextIn: string, nextOut: string) => {
     setEditCheckIn(nextIn);
     setEditCheckOut(nextOut);
     const worked = calculateWorkedFromTimes(nextIn, nextOut);
     setEditWorkedHours(worked);
-    if (!manualOt && selectedEntry) {
-      const weekday = new Date(`${selectedEntry.date}T00:00:00`).getDay();
-      const isWo = employee.weekOffDays.includes(weekday);
-      setEditOtHours(calculateOtHours(worked, employee.customWorkHours, isWo));
-    }
+    applyHourClassification(worked);
   };
 
   const handleWorkedChange = (val: number) => {
     const safe = Math.max(0, Number.isFinite(val) ? val : 0);
     setEditWorkedHours(safe);
-    if (!manualOt && selectedEntry) {
-      const weekday = new Date(`${selectedEntry.date}T00:00:00`).getDay();
-      const isWo = employee.weekOffDays.includes(weekday);
-      setEditOtHours(calculateOtHours(safe, employee.customWorkHours, isWo));
+    applyHourClassification(safe);
+  };
+
+  const handleStatusButtonClick = (st: DayAttendanceStatus) => {
+    setEditStatus(st);
+    if (st === 'Week Off' || st === 'Leave') {
+      setEditWorkedHours(0);
+      setEditOtHours(0);
+      setManualOt(false);
+    } else if (st === 'Present' && editWorkedHours === 0) {
+      setEditCheckIn(employee.shiftStart);
+      setEditCheckOut(employee.shiftEnd);
+      const w = calculateWorkedFromTimes(employee.shiftStart, employee.shiftEnd);
+      setEditWorkedHours(w);
+      setEditOtHours(classifyAttendanceFromHours(w, employee.customWorkHours).otHours);
+    } else if (st === 'Half Day' && (editWorkedHours < 4 || editWorkedHours >= employee.customWorkHours)) {
+      const halfHours = Math.max(4, Math.round((employee.customWorkHours / 2) * 100) / 100);
+      setEditWorkedHours(halfHours);
+      setEditOtHours(0);
+      setManualOt(false);
+    } else if (st === 'Absent') {
+      setEditOtHours(0);
+      setManualOt(false);
+      if (editWorkedHours >= 4) {
+        setEditWorkedHours(0);
+      }
     }
   };
 
   const handleSaveDay = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEntry) return;
+    const includeTimes =
+      editStatus === 'Present' ||
+      editStatus === 'Half Day' ||
+      (editStatus === 'Absent' && editWorkedHours > 0);
+
     updateAttendanceDay(employee.empCode, selectedEntry.date, {
       status: editStatus,
-      checkIn: editStatus === 'Present' ? editCheckIn : undefined,
-      checkOut: editStatus === 'Present' ? editCheckOut : undefined,
-      workedHours: editStatus === 'Present' ? editWorkedHours : 0,
+      checkIn: includeTimes ? editCheckIn : undefined,
+      checkOut: includeTimes ? editCheckOut : undefined,
+      workedHours: includeTimes ? editWorkedHours : 0,
       otHours: editStatus === 'Present' ? editOtHours : 0,
       otManualOverride: manualOt,
       note: editNote.trim() || undefined,
@@ -166,6 +266,14 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
   };
 
   const shiftMeta = SHIFT_DEFINITIONS[employee.shift];
+  const filterOptions: StatusFilter[] = onlyTracked
+    ? ['All', 'Present', 'Half Day', 'Absent', 'With OT']
+    : ['All', 'Present', 'Half Day', 'Absent', 'Week Off', 'Leave', 'With OT'];
+
+  const showTimedInputs =
+    editStatus === 'Present' ||
+    editStatus === 'Half Day' ||
+    (editStatus === 'Absent' && editWorkedHours > 0);
 
   return (
     <div className="flex flex-col gap-5">
@@ -178,21 +286,21 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-          <div className="text-xs text-slate-500">Absent Days</div>
+          <div className="text-xs text-slate-500">Half Days (4h+)</div>
+          <div className="text-2xl font-display font-bold text-amber-700 font-mono tabular-nums mt-1">
+            {stats.halfDay}
+          </div>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+          <div className="text-xs text-slate-500">{onlyTracked ? 'Absent (<4h)' : 'Absent Days'}</div>
           <div className="text-2xl font-display font-bold text-rose-700 font-mono tabular-nums mt-1">
             {stats.absent}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-          <div className="text-xs text-slate-500">Week Offs</div>
+          <div className="text-xs text-slate-500">{onlyTracked ? 'Tracked Days' : 'Week Off / Leave'}</div>
           <div className="text-2xl font-display font-bold text-slate-700 font-mono tabular-nums mt-1">
-            {stats.weekOff}
-          </div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-          <div className="text-xs text-slate-500">Leave Days</div>
-          <div className="text-2xl font-display font-bold text-blue-700 font-mono tabular-nums mt-1">
-            {stats.leave}
+            {onlyTracked ? stats.trackedCount : `${stats.weekOff} / ${stats.leave}`}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
@@ -235,7 +343,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
 
         {/* Filter Buttons */}
         <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
-          {(['All', 'Present', 'Absent', 'Week Off', 'Leave', 'With OT'] as StatusFilter[]).map((item) => (
+          {filterOptions.map((item) => (
             <button
               key={item}
               type="button"
@@ -274,6 +382,18 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
         </div>
       </div>
 
+      {onlyTracked && (
+        <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl px-4 py-2.5 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Showing <strong>only tracked days</strong> recorded by this app via QR scan or Admin entry.
+          </span>
+          <span className="font-mono text-[11px] text-slate-600">
+            Rules: &lt;4h = Absent · 4h–{formatHoursLabel(employee.customWorkHours)} = Half Day · &ge;
+            {formatHoursLabel(employee.customWorkHours)} = Present + OT
+          </span>
+        </div>
+      )}
+
       {/* Main Split: Calendar/List + Day Inspector/Editor */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-8 bg-white border border-slate-200 rounded-xl p-4">
@@ -290,10 +410,49 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                 {Array.from({ length: leadingEmptyDays }).map((_, i) => (
                   <div key={`empty-${i}`} className="min-h-[84px] rounded-lg bg-slate-50/40" />
                 ))}
-                {entries.map((entry) => {
-                  const dayNum = Number(entry.date.split('-')[2]);
+                {monthDates.map((iso) => {
+                  const dayNum = Number(iso.split('-')[2]);
+                  const entry = entryByDate.get(iso);
+                  const isSelected = selectedDate === iso;
+
+                  // In Employee View (onlyTracked), untracked days are rendered neutrally without synthetic status
+                  if (!entry && onlyTracked) {
+                    return (
+                      <div
+                        key={iso}
+                        className="min-h-[88px] p-2 rounded-lg border border-slate-100 bg-slate-50/50 flex flex-col justify-between text-slate-400"
+                      >
+                        <span className="text-xs font-mono font-medium tabular-nums">{dayNum}</span>
+                        <span className="text-[10px] text-slate-300">—</span>
+                      </div>
+                    );
+                  }
+
+                  if (!entry) {
+                    const weekday = new Date(`${iso}T00:00:00`).getDay();
+                    const isWo = employee.weekOffDays.includes(weekday);
+                    return (
+                      <button
+                        key={iso}
+                        type="button"
+                        onClick={() => setSelectedDate(iso)}
+                        className={`min-h-[88px] p-2 rounded-lg border text-left flex flex-col justify-between transition-all ${
+                          isWo
+                            ? 'bg-slate-50/90 border-slate-200 hover:border-slate-300'
+                            : 'bg-white border-dashed border-slate-200 hover:border-secondary/60'
+                        } ${isSelected ? 'ring-2 ring-secondary border-secondary' : ''} ${
+                          filter !== 'All' ? 'opacity-30' : 'opacity-100'
+                        }`}
+                      >
+                        <span className="text-xs font-mono font-bold text-slate-700 tabular-nums">{dayNum}</span>
+                        <span className="text-[10px] font-medium text-slate-400">
+                          {isWo ? 'Week Off' : 'Not Marked'}
+                        </span>
+                      </button>
+                    );
+                  }
+
                   const style = STATUS_STYLE[entry.status];
-                  const isSelected = selectedEntry?.date === entry.date;
                   const dimmed =
                     filter !== 'All' &&
                     ((filter === 'With OT' && entry.otHours <= 0) ||
@@ -325,9 +484,11 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                         >
                           {entry.status}
                         </span>
-                        {entry.status === 'Present' && (
+                        {hasWorkedData(entry) && (
                           <span className="text-[11px] font-mono text-slate-600 tabular-nums truncate">
-                            {formatHoursLabel(entry.workedHours)}
+                            {entry.checkIn && !entry.checkOut
+                              ? `In ${formatTime12Ist(entry.checkIn)}`
+                              : formatHoursLabel(entry.workedHours)}
                           </span>
                         )}
                       </div>
@@ -354,6 +515,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   {filteredEntries.map((entry) => {
                     const style = STATUS_STYLE[entry.status];
                     const isSelected = selectedEntry?.date === entry.date;
+                    const showTimes = hasWorkedData(entry);
                     return (
                       <tr
                         key={entry.date}
@@ -373,16 +535,16 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                           </span>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-xs text-slate-700 tabular-nums">
-                          {entry.status === 'Present' ? formatTime12Ist(entry.checkIn) : '—'}
+                          {showTimes ? formatTime12Ist(entry.checkIn) : '—'}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-xs text-slate-700 tabular-nums">
-                          {entry.status === 'Present' ? formatTime12Ist(entry.checkOut) : '—'}
+                          {showTimes ? formatTime12Ist(entry.checkOut) : '—'}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-xs text-slate-500 text-right tabular-nums">
                           {formatHoursLabel(entry.targetHours)}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-xs font-semibold text-slate-900 text-right tabular-nums">
-                          {entry.status === 'Present' ? formatHoursLabel(entry.workedHours) : '0h 00m'}
+                          {showTimes ? formatHoursLabel(entry.workedHours) : '0h 00m'}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-xs font-semibold text-right tabular-nums">
                           {entry.otHours > 0 ? (
@@ -397,7 +559,9 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   {filteredEntries.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-sm text-slate-500">
-                        No days match this filter.
+                        {onlyTracked
+                          ? 'No tracked activity recorded yet for this month. Scan an Admin QR code to clock in.'
+                          : 'No tracked days match this filter.'}
                       </td>
                     </tr>
                   )}
@@ -436,25 +600,27 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                       Attendance Status
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(['Present', 'Absent', 'Week Off', 'Leave'] as DayAttendanceStatus[]).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => setEditStatus(st)}
-                          className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
-                            editStatus === st
-                              ? 'bg-primary text-white border-primary'
-                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {(['Present', 'Half Day', 'Absent', 'Week Off', 'Leave'] as DayAttendanceStatus[]).map(
+                        (st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => handleStatusButtonClick(st)}
+                            className={`py-2 px-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                              editStatus === st
+                                ? 'bg-primary text-white border-primary'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
 
-                  {editStatus === 'Present' && (
+                  {showTimedInputs && (
                     <>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
@@ -507,10 +673,8 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                               type="button"
                               onClick={() => {
                                 setManualOt(false);
-                                const weekday = new Date(`${selectedEntry.date}T00:00:00`).getDay();
-                                const isWo = employee.weekOffDays.includes(weekday);
                                 setEditOtHours(
-                                  calculateOtHours(editWorkedHours, employee.customWorkHours, isWo)
+                                  classifyAttendanceFromHours(editWorkedHours, employee.customWorkHours).otHours
                                 );
                               }}
                               className="text-[11px] font-semibold text-secondary hover:underline"
@@ -565,13 +729,13 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   <div className="flex items-center justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500">Check In (IST)</span>
                     <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                      {selectedEntry.status === 'Present' ? formatTime12Ist(selectedEntry.checkIn) : '—'}
+                      {hasWorkedData(selectedEntry) ? formatTime12Ist(selectedEntry.checkIn) : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500">Check Out (IST)</span>
                     <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                      {selectedEntry.status === 'Present' ? formatTime12Ist(selectedEntry.checkOut) : '—'}
+                      {hasWorkedData(selectedEntry) ? formatTime12Ist(selectedEntry.checkOut) : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-slate-100">
@@ -583,7 +747,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   <div className="flex items-center justify-between py-2 border-b border-slate-100">
                     <span className="text-slate-500">Worked Hours</span>
                     <span className="font-mono font-bold text-slate-900 tabular-nums">
-                      {selectedEntry.status === 'Present'
+                      {hasWorkedData(selectedEntry)
                         ? formatHoursLabel(selectedEntry.workedHours)
                         : '0h 00m'}
                     </span>
@@ -596,7 +760,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   </div>
                   {selectedEntry.note && (
                     <div className="pt-1">
-                      <div className="text-xs text-slate-500 mb-1">Note</div>
+                      <div className="text-xs text-slate-500 mb-1">Tracked Activity Note</div>
                       <p className="text-xs text-slate-700 bg-slate-50 rounded-lg p-2.5 border border-slate-100">
                         {selectedEntry.note}
                       </p>
@@ -606,7 +770,11 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
               )}
             </>
           ) : (
-            <div className="text-sm text-slate-500 py-8 text-center">Select a date on the calendar.</div>
+            <div className="text-sm text-slate-500 py-8 text-center">
+              {onlyTracked
+                ? 'No tracked activity recorded for this month yet. Scan an Admin QR code to record In/Out time.'
+                : 'Select a date on the calendar.'}
+            </div>
           )}
         </div>
       </div>

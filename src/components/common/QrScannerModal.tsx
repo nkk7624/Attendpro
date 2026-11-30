@@ -1,6 +1,7 @@
 import jsQR from 'jsqr';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { formatHoursLabel } from '../../utils/shiftEngine';
 
 interface QrScannerModalProps {
   open: boolean;
@@ -17,7 +18,8 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
   suggestedAction,
   onClose,
 }) => {
-  const { recordQrScan, qrStations } = useApp();
+  const { recordQrScan, qrStations, employees } = useApp();
+  const empProfile = employees.find((e) => e.empCode.toUpperCase() === empCode.toUpperCase());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -28,12 +30,18 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
   const [cameraState, setCameraState] = useState<'starting' | 'active' | 'error'>('starting');
   const [cameraError, setCameraError] = useState('');
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
-  const [manualCode, setManualCode] = useState(qrStations[0]?.code || 'ATTENDPRO:STATION:MAIN-GATE');
+  const [manualCode, setManualCode] = useState(qrStations[0]?.code || '');
   const [scanResult, setScanResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   useEffect(() => {
     setActionMode(suggestedAction);
   }, [suggestedAction, open]);
+
+  useEffect(() => {
+    if (qrStations.length > 0 && !qrStations.some((s) => s.code === manualCode)) {
+      setManualCode(qrStations[0].code);
+    }
+  }, [manualCode, qrStations]);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -227,6 +235,20 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
               </button>
             ))}
           </div>
+
+          {empProfile && (
+            <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-1">
+              <span>
+                <strong className="text-slate-800">{empProfile.shift}</strong> Target:{' '}
+                <span className="font-mono font-semibold text-slate-800">
+                  {formatHoursLabel(empProfile.customWorkHours)}
+                </span>
+              </span>
+              <span className="font-mono">
+                &lt;4h: Absent · 4h–Target: Half Day · &ge;Target: Present + OT
+              </span>
+            </div>
+          )}
 
           {/* Camera Viewfinder */}
           <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] flex items-center justify-center border border-slate-200">

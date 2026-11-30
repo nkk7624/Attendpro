@@ -41,23 +41,26 @@
     },
     "OrganizationSettings": {
       "title": "OrganizationSettings",
-      "description": "Company configuration, IST timezone, and default week off schedule.",
+      "description": "Company configuration, IST timezone, and default week off schedule scoped per Admin.",
       "type": "object",
       "properties": {
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
         "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "timezone": { "type": "string", "minLength": 1, "maxLength": 80 },
         "adminName": { "type": "string", "minLength": 1, "maxLength": 80 },
         "adminEmail": { "type": "string", "minLength": 1, "maxLength": 120 },
         "defaultWeekOffDays": { "type": "array" }
       },
-      "required": ["companyName", "timezone", "adminName", "adminEmail", "defaultWeekOffDays"]
+      "required": ["ownerAdminId", "companyName", "timezone", "adminName", "adminEmail", "defaultWeekOffDays"]
     },
     "EmployeeProfile": {
       "title": "EmployeeProfile",
-      "description": "Employee profile, IST shift schedule, custom daily work hours, week off days, and leave balances.",
+      "description": "Employee profile scoped to a specific Admin ownerAdminId.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ownerEmpKey": { "type": "string", "minLength": 1, "maxLength": 100 },
         "empCode": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[A-Za-z0-9_-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 100 },
         "initials": { "type": "string", "minLength": 1, "maxLength": 4 },
@@ -78,6 +81,8 @@
       },
       "required": [
         "id",
+        "ownerAdminId",
+        "ownerEmpKey",
         "empCode",
         "name",
         "initials",
@@ -98,13 +103,15 @@
     },
     "DailyAttendanceEntry": {
       "title": "DailyAttendanceEntry",
-      "description": "Single-day IST attendance status, In/Out times, worked hours, and overtime hours.",
+      "description": "Single-day IST attendance status, In/Out times, worked hours, and overtime scoped per Admin.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ownerEmpKey": { "type": "string", "minLength": 1, "maxLength": 100 },
         "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
         "date": { "type": "string", "minLength": 10, "maxLength": 10 },
-        "status": { "type": "string", "enum": ["Present", "Absent", "Week Off", "Leave"] },
+        "status": { "type": "string", "enum": ["Present", "Half Day", "Absent", "Week Off", "Leave"] },
         "shift": { "type": "string", "enum": ["Shift A", "Shift B", "Shift C", "Custom"] },
         "targetHours": { "type": "number" },
         "checkIn": { "type": "string", "maxLength": 10 },
@@ -112,16 +119,19 @@
         "workedHours": { "type": "number" },
         "otHours": { "type": "number" },
         "otManualOverride": { "type": "boolean" },
+        "source": { "type": "string", "maxLength": 20 },
         "note": { "type": "string", "maxLength": 300 }
       },
-      "required": ["id", "empCode", "date", "status", "shift", "targetHours", "workedHours", "otHours"]
+      "required": ["id", "ownerAdminId", "ownerEmpKey", "empCode", "date", "status", "shift", "targetHours", "workedHours", "otHours"]
     },
     "LeaveRequestItem": {
       "title": "LeaveRequestItem",
-      "description": "Employee leave records and admin approval decisions.",
+      "description": "Employee leave records and admin approval decisions scoped per Admin.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ownerEmpKey": { "type": "string", "minLength": 1, "maxLength": 100 },
         "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
         "empName": { "type": "string", "minLength": 1, "maxLength": 100 },
         "department": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -133,27 +143,30 @@
         "status": { "type": "string", "enum": ["Pending", "Approved", "Declined"] },
         "appliedOn": { "type": "string", "minLength": 1, "maxLength": 20 }
       },
-      "required": ["id", "empCode", "empName", "department", "leaveType", "startDate", "endDate", "days", "reason", "status", "appliedOn"]
+      "required": ["id", "ownerAdminId", "ownerEmpKey", "empCode", "empName", "department", "leaveType", "startDate", "endDate", "days", "reason", "status", "appliedOn"]
     },
     "QrStation": {
       "title": "QrStation",
-      "description": "Printable QR code station registered by Admin.",
+      "description": "Printable QR code station registered by a specific Admin.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
         "code": { "type": "string", "minLength": 1, "maxLength": 120 },
         "label": { "type": "string", "minLength": 1, "maxLength": 80 },
         "location": { "type": "string", "minLength": 1, "maxLength": 80 },
         "createdAt": { "type": "string", "minLength": 1, "maxLength": 20 }
       },
-      "required": ["id", "code", "label", "location", "createdAt"]
+      "required": ["id", "ownerAdminId", "code", "label", "location", "createdAt"]
     },
     "LiveScanEvent": {
       "title": "LiveScanEvent",
-      "description": "Real-time employee QR scan Clock In / Clock Out event.",
+      "description": "Real-time employee QR scan Clock In / Clock Out event scoped per Admin.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ownerEmpKey": { "type": "string", "minLength": 1, "maxLength": 100 },
         "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
         "empName": { "type": "string", "minLength": 1, "maxLength": 100 },
         "department": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -163,9 +176,10 @@
         "date": { "type": "string", "minLength": 1, "maxLength": 20 },
         "stationLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
         "workedHours": { "type": "number" },
-        "otHours": { "type": "number" }
+        "otHours": { "type": "number" },
+        "statusResult": { "type": "string", "enum": ["Present", "Half Day", "Absent", "Week Off", "Leave"] }
       },
-      "required": ["id", "empCode", "empName", "department", "shift", "action", "time24Ist", "date", "stationLabel"]
+      "required": ["id", "ownerAdminId", "ownerEmpKey", "empCode", "empName", "department", "shift", "action", "time24Ist", "date", "stationLabel"]
     }
   },
   "firestore": {
@@ -175,27 +189,27 @@
     },
     "/orgSettings/{settingId}": {
       "schema": { "$ref": "#/entities/OrganizationSettings" },
-      "description": "Stores organization-wide shift defaults and company name."
+      "description": "Stores organization-wide shift defaults and company name per Admin."
     },
     "/employees/{empId}": {
       "schema": { "$ref": "#/entities/EmployeeProfile" },
-      "description": "Employee roster with shift timings, custom daily work hours, and leave balances."
+      "description": "Employee roster scoped per ownerAdminId."
     },
     "/attendance/{entryId}": {
       "schema": { "$ref": "#/entities/DailyAttendanceEntry" },
-      "description": "Daily attendance entries including QR In/Out times, worked hours, and overtime."
+      "description": "Daily attendance entries scoped per ownerAdminId."
     },
     "/leaveRequests/{leaveId}": {
       "schema": { "$ref": "#/entities/LeaveRequestItem" },
-      "description": "Employee leave requests and approvals."
+      "description": "Employee leave requests scoped per ownerAdminId."
     },
     "/qrStations/{stationId}": {
       "schema": { "$ref": "#/entities/QrStation" },
-      "description": "Printable QR code station definitions."
+      "description": "Printable QR code station definitions scoped per ownerAdminId."
     },
     "/liveScans/{scanId}": {
       "schema": { "$ref": "#/entities/LiveScanEvent" },
-      "description": "Real-time employee QR check-in and check-out event stream."
+      "description": "Real-time employee QR check-in and check-out event stream scoped per ownerAdminId."
     }
   }
 }

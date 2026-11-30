@@ -13,7 +13,7 @@ import {
 export const AdminEmployeesPage: React.FC<{
   onOpenEmployeeCalendar?: (empCode: string) => void;
 }> = ({ onOpenEmployeeCalendar }) => {
-  const { employees, deleteEmployee, getMonthEntriesForEmployee, navigate } = useApp();
+  const { employees, deleteEmployee, getMonthEntriesForEmployee, navigate, adminSession } = useApp();
   const [search, setSearch] = useState('');
   const [shiftFilter, setShiftFilter] = useState<'All' | ShiftCode>('All');
   const [modalOpen, setModalOpen] = useState(false);
@@ -45,7 +45,7 @@ export const AdminEmployeesPage: React.FC<{
         <div>
           <h2 className="font-display font-bold text-2xl text-slate-900">Employees &amp; Shift Customization</h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Add employees, assign IST shifts (Shift A, B, C), customize daily work hours, and manage week offs.
+            Only employees added under Admin <span className="font-mono font-semibold text-slate-700">{adminSession?.adminId}</span> appear here. Add staff, assign IST shifts (Shift A, B, C), and customize daily work hours.
           </p>
         </div>
         <button
@@ -207,7 +207,9 @@ export const AdminEmployeesPage: React.FC<{
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
-                    No employees match your filter.
+                    {employees.length === 0
+                      ? 'No employees added to your Admin panel yet. Click "Add Employee" above to add your team.'
+                      : 'No employees match your filter.'}
                   </td>
                 </tr>
               )}

@@ -15,6 +15,7 @@ import {
 export interface EmployeeMonthlySummaryRow {
   emp: EmployeeProfile;
   presentDays: number;
+  halfDays: number;
   absentDays: number;
   weekOffDays: number;
   leaveDays: number;
@@ -26,6 +27,14 @@ export interface EmployeeMonthlySummaryRow {
   entries: DailyAttendanceEntry[];
 }
 
+function hasTrackedTime(d: DailyAttendanceEntry): boolean {
+  return (
+    d.status === 'Present' ||
+    d.status === 'Half Day' ||
+    (d.status === 'Absent' && (Boolean(d.checkIn) || d.workedHours > 0))
+  );
+}
+
 export function buildAllEmployeesMonthlySummary(
   employees: EmployeeProfile[],
   yearMonth: string,
@@ -34,6 +43,7 @@ export function buildAllEmployeesMonthlySummary(
   return employees.map((emp) => {
     const rawEntries = getMonthEntriesForEmployee(emp.empCode, yearMonth);
     let presentDays = 0;
+    let halfDays = 0;
     let absentDays = 0;
     let weekOffDays = 0;
     let leaveDays = 0;
@@ -58,7 +68,22 @@ export function buildAllEmployeesMonthlySummary(
         regularHours += reg;
         return { ...entry, targetHours, workedHours: worked, otHours: ot };
       }
-      if (entry.status === 'Absent') absentDays++;
+      if (entry.status === 'Half Day') {
+        halfDays++;
+        const worked = Math.max(0, Number(entry.workedHours) || 0);
+        totalWorkedHours += worked;
+        regularHours += worked;
+        return { ...entry, targetHours, workedHours: worked, otHours: 0 };
+      }
+      if (entry.status === 'Absent') {
+        absentDays++;
+        const worked = Math.max(0, Number(entry.workedHours) || 0);
+        if (worked > 0) {
+          totalWorkedHours += worked;
+          regularHours += worked;
+        }
+        return { ...entry, targetHours, workedHours: worked, otHours: 0 };
+      }
       if (entry.status === 'Week Off') weekOffDays++;
       if (entry.status === 'Leave') leaveDays++;
       return { ...entry, targetHours, workedHours: 0, otHours: 0 };
@@ -67,6 +92,7 @@ export function buildAllEmployeesMonthlySummary(
     return {
       emp,
       presentDays,
+      halfDays,
       absentDays,
       weekOffDays,
       leaveDays,
@@ -84,6 +110,7 @@ export function computeSummaryTotals(rows: EmployeeMonthlySummaryRow[]) {
   return rows.reduce(
     (acc, r) => {
       acc.presentDays += r.presentDays;
+      acc.halfDays += r.halfDays;
       acc.absentDays += r.absentDays;
       acc.weekOffDays += r.weekOffDays;
       acc.leaveDays += r.leaveDays;
@@ -94,6 +121,7 @@ export function computeSummaryTotals(rows: EmployeeMonthlySummaryRow[]) {
     },
     {
       presentDays: 0,
+      halfDays: 0,
       absentDays: 0,
       weekOffDays: 0,
       leaveDays: 0,
@@ -129,9 +157,9 @@ export function exportAllEmployeesPdf(
 
   // KPI strip
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setFont('helvetica', 'bold');
-  const kpiText = `Employees: ${rows.length}    •    Total Present Days: ${totals.presentDays}    •    Absent Days: ${totals.absentDays}    •    Regular Hours: ${formatHoursLabel(totals.regularHours)} (${totals.regularHours.toFixed(2)}h)    •    Total Worked: ${formatHoursLabel(totals.totalWorkedHours)} (${totals.totalWorkedHours.toFixed(2)}h)    •    Total OT: ${formatHoursLabel(totals.otHours)} (${totals.otHours.toFixed(2)}h)`;
+  const kpiText = `Employees: ${rows.length}   •   Present: ${totals.presentDays}   •   Half Day: ${totals.halfDays}   •   Absent: ${totals.absentDays}   •   Regular: ${formatHoursLabel(totals.regularHours)}   •   Worked: ${formatHoursLabel(totals.totalWorkedHours)} (${totals.totalWorkedHours.toFixed(2)}h)   •   OT: ${formatHoursLabel(totals.otHours)} (${totals.otHours.toFixed(2)}h)`;
   doc.text(kpiText, 32, 86);
 
   const bodyRows = rows.map((r) => [
@@ -141,6 +169,7 @@ export function exportAllEmployeesPdf(
     `${r.emp.shift}\n${formatTime12Ist(r.emp.shiftStart)}–${formatTime12Ist(r.emp.shiftEnd)}`,
     `${formatHoursLabel(r.dailyTargetHours)}`,
     String(r.presentDays),
+    String(r.halfDays),
     String(r.absentDays),
     String(r.weekOffDays),
     String(r.leaveDays),
@@ -156,6 +185,7 @@ export function exportAllEmployeesPdf(
     '—',
     '—',
     String(totals.presentDays),
+    String(totals.halfDays),
     String(totals.absentDays),
     String(totals.weekOffDays),
     String(totals.leaveDays),
@@ -173,8 +203,9 @@ export function exportAllEmployeesPdf(
         'Employee Name',
         'Department',
         'Shift (IST)',
-        'Daily Target',
+        'Target',
         'Present',
+        'Half Day',
         'Absent',
         'Week Off',
         'Leave',
@@ -186,8 +217,8 @@ export function exportAllEmployeesPdf(
     body: bodyRows,
     theme: 'grid',
     styles: {
-      fontSize: 8.5,
-      cellPadding: 5,
+      fontSize: 8,
+      cellPadding: 4.5,
       textColor: [15, 23, 42],
       lineColor: [226, 232, 240],
       lineWidth: 0.5,
@@ -203,8 +234,9 @@ export function exportAllEmployeesPdf(
       7: { halign: 'right' },
       8: { halign: 'right' },
       9: { halign: 'right' },
-      10: { halign: 'right', fontStyle: 'bold' },
-      11: { halign: 'right', fontStyle: 'bold', textColor: [180, 83, 9] },
+      10: { halign: 'right' },
+      11: { halign: 'right', fontStyle: 'bold' },
+      12: { halign: 'right', fontStyle: 'bold', textColor: [180, 83, 9] },
     },
     didParseCell: (data) => {
       if (data.row.index === bodyRows.length - 1) {
@@ -227,22 +259,25 @@ export function exportAllEmployeesPdf(
       doc.setFontSize(9);
       doc.setTextColor(203, 213, 225);
       doc.text(
-        `${r.emp.department}  |  ${r.emp.shift} (${formatTime12Ist(r.emp.shiftStart)}–${formatTime12Ist(r.emp.shiftEnd)} IST)  |  Daily Target: ${formatHoursLabel(r.dailyTargetHours)}  |  Present: ${r.presentDays}  |  Absent: ${r.absentDays}  |  Week Off: ${r.weekOffDays}  |  Leave: ${r.leaveDays}  |  Worked: ${formatHoursLabel(r.totalWorkedHours)}  |  OT: ${formatHoursLabel(r.otHours)}`,
+        `${r.emp.department}  |  ${r.emp.shift} (${formatTime12Ist(r.emp.shiftStart)}–${formatTime12Ist(r.emp.shiftEnd)} IST)  |  Target: ${formatHoursLabel(r.dailyTargetHours)}  |  Present: ${r.presentDays}  |  Half Day: ${r.halfDays}  |  Absent: ${r.absentDays}  |  Worked: ${formatHoursLabel(r.totalWorkedHours)}  |  OT: ${formatHoursLabel(r.otHours)}`,
         32,
         40
       );
 
-      const dayRows = r.entries.map((d) => [
-        formatShortDate(d.date),
-        d.status,
-        d.shift,
-        d.status === 'Present' ? formatTime12Ist(d.checkIn) : '—',
-        d.status === 'Present' ? formatTime12Ist(d.checkOut) : '—',
-        formatHoursLabel(d.targetHours),
-        d.status === 'Present' ? `${formatHoursLabel(d.workedHours)} (${d.workedHours.toFixed(2)}h)` : '0h 00m',
-        d.otHours > 0 ? `+${formatHoursLabel(d.otHours)} (${d.otHours.toFixed(2)}h)` : '0h 00m',
-        d.note || '—',
-      ]);
+      const dayRows = r.entries.map((d) => {
+        const timed = hasTrackedTime(d);
+        return [
+          formatShortDate(d.date),
+          d.status,
+          d.shift,
+          timed ? formatTime12Ist(d.checkIn) : '—',
+          timed ? formatTime12Ist(d.checkOut) : '—',
+          formatHoursLabel(d.targetHours),
+          timed ? `${formatHoursLabel(d.workedHours)} (${d.workedHours.toFixed(2)}h)` : '0h 00m',
+          d.otHours > 0 ? `+${formatHoursLabel(d.otHours)} (${d.otHours.toFixed(2)}h)` : '0h 00m',
+          d.note || '—',
+        ];
+      });
 
       autoTable(doc, {
         startY: 66,
@@ -281,6 +316,7 @@ export function exportAllEmployeesExcel(
       'Shift Timing (IST)',
       'Daily Target Hours',
       'Present Days',
+      'Half Days',
       'Absent Days',
       'Week Off Days',
       'Leave Days',
@@ -304,6 +340,7 @@ export function exportAllEmployeesExcel(
       `${formatTime12Ist(r.emp.shiftStart)} - ${formatTime12Ist(r.emp.shiftEnd)}`,
       r.dailyTargetHours,
       r.presentDays,
+      r.halfDays,
       r.absentDays,
       r.weekOffDays,
       r.leaveDays,
@@ -326,6 +363,7 @@ export function exportAllEmployeesExcel(
     '',
     '',
     totals.presentDays,
+    totals.halfDays,
     totals.absentDays,
     totals.weekOffDays,
     totals.leaveDays,
@@ -356,6 +394,7 @@ export function exportAllEmployeesExcel(
 
   for (const r of rows) {
     for (const d of r.entries) {
+      const timed = hasTrackedTime(d);
       dailySheetData.push([
         r.emp.empCode,
         r.emp.name,
@@ -363,10 +402,10 @@ export function exportAllEmployeesExcel(
         d.date,
         d.status,
         d.shift,
-        d.status === 'Present' ? formatTime12Ist(d.checkIn) : '',
-        d.status === 'Present' ? formatTime12Ist(d.checkOut) : '',
+        timed ? formatTime12Ist(d.checkIn) : '',
+        timed ? formatTime12Ist(d.checkOut) : '',
         d.targetHours,
-        d.status === 'Present' ? d.workedHours : 0,
+        timed ? d.workedHours : 0,
         d.otHours,
         d.note || '',
       ]);
@@ -385,6 +424,7 @@ export function exportAllEmployeesExcel(
     { wch: 22 },
     { wch: 16 },
     { wch: 12 },
+    { wch: 11 },
     { wch: 12 },
     { wch: 13 },
     { wch: 11 },
@@ -442,24 +482,27 @@ export function exportSingleEmployeePdf(
 
   doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.text(
-    `Present: ${row.presentDays} days   •   Absent: ${row.absentDays} days   •   Week Off: ${row.weekOffDays} days   •   Leave: ${row.leaveDays} days   •   Total Worked: ${formatHoursLabel(row.totalWorkedHours)} (${row.totalWorkedHours.toFixed(2)}h)   •   Total OT: ${formatHoursLabel(row.otHours)} (${row.otHours.toFixed(2)}h)`,
+    `Present: ${row.presentDays}d   •   Half Day: ${row.halfDays}d   •   Absent: ${row.absentDays}d   •   Week Off: ${row.weekOffDays}d   •   Leave: ${row.leaveDays}d   •   Worked: ${formatHoursLabel(row.totalWorkedHours)} (${row.totalWorkedHours.toFixed(2)}h)   •   OT: ${formatHoursLabel(row.otHours)} (${row.otHours.toFixed(2)}h)`,
     32,
     84
   );
 
-  const dayRows = row.entries.map((d) => [
-    formatShortDate(d.date),
-    d.status,
-    d.shift,
-    d.status === 'Present' ? formatTime12Ist(d.checkIn) : '—',
-    d.status === 'Present' ? formatTime12Ist(d.checkOut) : '—',
-    formatHoursLabel(d.targetHours),
-    d.status === 'Present' ? `${formatHoursLabel(d.workedHours)} (${d.workedHours.toFixed(2)}h)` : '0h 00m',
-    d.otHours > 0 ? `+${formatHoursLabel(d.otHours)} (${d.otHours.toFixed(2)}h)` : '0h 00m',
-    d.note || '—',
-  ]);
+  const dayRows = row.entries.map((d) => {
+    const timed = hasTrackedTime(d);
+    return [
+      formatShortDate(d.date),
+      d.status,
+      d.shift,
+      timed ? formatTime12Ist(d.checkIn) : '—',
+      timed ? formatTime12Ist(d.checkOut) : '—',
+      formatHoursLabel(d.targetHours),
+      timed ? `${formatHoursLabel(d.workedHours)} (${d.workedHours.toFixed(2)}h)` : '0h 00m',
+      d.otHours > 0 ? `+${formatHoursLabel(d.otHours)} (${d.otHours.toFixed(2)}h)` : '0h 00m',
+      d.note || '—',
+    ];
+  });
 
   autoTable(doc, {
     startY: 98,
@@ -489,6 +532,7 @@ export function exportSingleEmployeeExcel(
     ],
     [
       `Present: ${row.presentDays}`,
+      `Half Day: ${row.halfDays}`,
       `Absent: ${row.absentDays}`,
       `Week Off: ${row.weekOffDays}`,
       `Leave: ${row.leaveDays}`,
@@ -500,14 +544,15 @@ export function exportSingleEmployeeExcel(
   ];
 
   for (const d of row.entries) {
+    const timed = hasTrackedTime(d);
     sheetData.push([
       d.date,
       d.status,
       d.shift,
-      d.status === 'Present' ? formatTime12Ist(d.checkIn) : '',
-      d.status === 'Present' ? formatTime12Ist(d.checkOut) : '',
+      timed ? formatTime12Ist(d.checkIn) : '',
+      timed ? formatTime12Ist(d.checkOut) : '',
       d.targetHours,
-      d.status === 'Present' ? d.workedHours : 0,
+      timed ? d.workedHours : 0,
       d.otHours,
       d.note || '',
     ]);
@@ -522,7 +567,7 @@ export function exportSingleEmployeeExcel(
     '',
     row.totalWorkedHours,
     row.otHours,
-    `Present ${row.presentDays}d / Absent ${row.absentDays}d / Week Off ${row.weekOffDays}d / Leave ${row.leaveDays}d`,
+    `Present ${row.presentDays}d / Half Day ${row.halfDays}d / Absent ${row.absentDays}d / Week Off ${row.weekOffDays}d / Leave ${row.leaveDays}d`,
   ]);
 
   const wb = XLSX.utils.book_new();

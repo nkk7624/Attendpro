@@ -26,8 +26,9 @@ service cloud.firestore {
     }
 
     function isValidOrgSettings(data) {
-      return data.keys().hasAll(['companyName', 'timezone', 'adminName', 'adminEmail', 'defaultWeekOffDays'])
-        && data.keys().hasOnly(['companyName', 'timezone', 'adminName', 'adminEmail', 'defaultWeekOffDays'])
+      return data.keys().hasAll(['ownerAdminId', 'companyName', 'timezone', 'adminName', 'adminEmail', 'defaultWeekOffDays'])
+        && data.keys().hasOnly(['ownerAdminId', 'companyName', 'timezone', 'adminName', 'adminEmail', 'defaultWeekOffDays'])
+        && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
         && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
         && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 80
         && data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 80
@@ -37,16 +38,18 @@ service cloud.firestore {
 
     function isValidEmployee(data) {
       return data.keys().hasAll([
-          'id', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
+          'id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
           'department', 'location', 'joiningDate', 'status', 'shift',
           'shiftStart', 'shiftEnd', 'customWorkHours', 'weekOffDays', 'leaveBalances'
         ])
         && data.keys().hasOnly([
-          'id', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
+          'id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'name', 'initials', 'email', 'phone', 'designation',
           'department', 'location', 'joiningDate', 'status', 'avatarUrl', 'shift',
           'shiftStart', 'shiftEnd', 'customWorkHours', 'weekOffDays', 'leaveBalances'
         ])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
+        && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
+        && data.ownerEmpKey is string && data.ownerEmpKey.size() >= 1 && data.ownerEmpKey.size() <= 100
         && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
         && data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4
@@ -71,15 +74,17 @@ service cloud.firestore {
     }
 
     function isValidAttendance(data) {
-      return data.keys().hasAll(['id', 'empCode', 'date', 'status', 'shift', 'targetHours', 'workedHours', 'otHours'])
+      return data.keys().hasAll(['id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'date', 'status', 'shift', 'targetHours', 'workedHours', 'otHours'])
         && data.keys().hasOnly([
-          'id', 'empCode', 'date', 'status', 'shift', 'targetHours',
-          'checkIn', 'checkOut', 'workedHours', 'otHours', 'otManualOverride', 'note'
+          'id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'date', 'status', 'shift', 'targetHours',
+          'checkIn', 'checkOut', 'workedHours', 'otHours', 'otManualOverride', 'source', 'note'
         ])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
+        && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
+        && data.ownerEmpKey is string && data.ownerEmpKey.size() >= 1 && data.ownerEmpKey.size() <= 100
         && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
         && data.date is string && data.date.size() == 10
-        && data.status in ['Present', 'Absent', 'Week Off', 'Leave']
+        && data.status in ['Present', 'Half Day', 'Absent', 'Week Off', 'Leave']
         && data.shift in ['Shift A', 'Shift B', 'Shift C', 'Custom']
         && data.targetHours is number && data.targetHours >= 0 && data.targetHours <= 24
         && data.workedHours is number && data.workedHours >= 0 && data.workedHours <= 24
@@ -87,13 +92,16 @@ service cloud.firestore {
         && (!('checkIn' in data) || (data.checkIn is string && data.checkIn.size() <= 10))
         && (!('checkOut' in data) || (data.checkOut is string && data.checkOut.size() <= 10))
         && (!('otManualOverride' in data) || data.otManualOverride is bool)
+        && (!('source' in data) || (data.source is string && data.source.size() <= 20))
         && (!('note' in data) || (data.note is string && data.note.size() <= 300));
     }
 
     function isValidLeaveRequest(data) {
-      return data.keys().hasAll(['id', 'empCode', 'empName', 'department', 'leaveType', 'startDate', 'endDate', 'days', 'reason', 'status', 'appliedOn'])
-        && data.keys().hasOnly(['id', 'empCode', 'empName', 'department', 'leaveType', 'startDate', 'endDate', 'days', 'reason', 'status', 'appliedOn'])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+      return data.keys().hasAll(['id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'empName', 'department', 'leaveType', 'startDate', 'endDate', 'days', 'reason', 'status', 'appliedOn'])
+        && data.keys().hasOnly(['id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'empName', 'department', 'leaveType', 'startDate', 'endDate', 'days', 'reason', 'status', 'appliedOn'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
+        && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
+        && data.ownerEmpKey is string && data.ownerEmpKey.size() >= 1 && data.ownerEmpKey.size() <= 100
         && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
         && data.empName is string && data.empName.size() >= 1 && data.empName.size() <= 100
         && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
@@ -107,9 +115,10 @@ service cloud.firestore {
     }
 
     function isValidQrStation(data) {
-      return data.keys().hasAll(['id', 'code', 'label', 'location', 'createdAt'])
-        && data.keys().hasOnly(['id', 'code', 'label', 'location', 'createdAt'])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+      return data.keys().hasAll(['id', 'ownerAdminId', 'code', 'label', 'location', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerAdminId', 'code', 'label', 'location', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
+        && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
         && data.code is string && data.code.size() >= 1 && data.code.size() <= 120
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
         && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
@@ -117,9 +126,11 @@ service cloud.firestore {
     }
 
     function isValidLiveScan(data) {
-      return data.keys().hasAll(['id', 'empCode', 'empName', 'department', 'shift', 'action', 'time24Ist', 'date', 'stationLabel'])
-        && data.keys().hasOnly(['id', 'empCode', 'empName', 'department', 'shift', 'action', 'time24Ist', 'date', 'stationLabel', 'workedHours', 'otHours'])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 64
+      return data.keys().hasAll(['id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'empName', 'department', 'shift', 'action', 'time24Ist', 'date', 'stationLabel'])
+        && data.keys().hasOnly(['id', 'ownerAdminId', 'ownerEmpKey', 'empCode', 'empName', 'department', 'shift', 'action', 'time24Ist', 'date', 'stationLabel', 'workedHours', 'otHours', 'statusResult'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
+        && data.ownerAdminId is string && data.ownerAdminId.size() >= 1 && data.ownerAdminId.size() <= 64
+        && data.ownerEmpKey is string && data.ownerEmpKey.size() >= 1 && data.ownerEmpKey.size() <= 100
         && data.empCode is string && data.empCode.size() >= 1 && data.empCode.size() <= 32
         && data.empName is string && data.empName.size() >= 1 && data.empName.size() <= 100
         && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
@@ -129,7 +140,8 @@ service cloud.firestore {
         && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
         && data.stationLabel is string && data.stationLabel.size() >= 1 && data.stationLabel.size() <= 80
         && (!('workedHours' in data) || (data.workedHours is number && data.workedHours >= 0 && data.workedHours <= 24))
-        && (!('otHours' in data) || (data.otHours is number && data.otHours >= 0 && data.otHours <= 24));
+        && (!('otHours' in data) || (data.otHours is number && data.otHours >= 0 && data.otHours <= 24))
+        && (!('statusResult' in data) || data.statusResult in ['Present', 'Half Day', 'Absent', 'Week Off', 'Leave']);
     }
 
     // Connection test probe

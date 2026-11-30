@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { LeaveRequestItem } from '../../types/attendpro';
 import { formatShortDate, getIstTodayIso } from '../../utils/shiftEngine';
@@ -8,12 +8,20 @@ export const AdminLeavePage: React.FC = () => {
   const [filter, setFilter] = useState<'All' | 'Pending' | 'Approved' | 'Declined'>('All');
   const [addOpen, setAddOpen] = useState(false);
 
-  const [empCode, setEmpCode] = useState(employees[0]?.empCode || 'EMP-101');
+  const [empCode, setEmpCode] = useState(employees[0]?.empCode || '');
   const [leaveType, setLeaveType] = useState<LeaveRequestItem['leaveType']>('Paid Leave');
   const [startDate, setStartDate] = useState(getIstTodayIso());
   const [endDate, setEndDate] = useState(getIstTodayIso());
   const [reason, setReason] = useState('');
   const [initialStatus, setInitialStatus] = useState<'Approved' | 'Pending'>('Approved');
+
+  useEffect(() => {
+    if (employees.length > 0 && !employees.some((e) => e.empCode === empCode)) {
+      setEmpCode(employees[0].empCode);
+    } else if (employees.length === 0) {
+      setEmpCode('');
+    }
+  }, [empCode, employees]);
 
   const counts = useMemo(() => {
     return {
@@ -53,8 +61,9 @@ export const AdminLeavePage: React.FC = () => {
         </div>
         <button
           type="button"
+          disabled={employees.length === 0}
           onClick={() => setAddOpen(true)}
-          className="px-4 py-2.5 rounded-lg bg-secondary hover:bg-secondary-container text-white text-xs font-semibold flex items-center gap-1.5 w-fit whitespace-nowrap"
+          className="px-4 py-2.5 rounded-lg bg-secondary hover:bg-secondary-container disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 w-fit whitespace-nowrap"
         >
           <span className="material-symbols-outlined text-base">add</span>
           <span>Add Leave</span>

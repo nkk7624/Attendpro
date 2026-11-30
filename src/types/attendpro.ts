@@ -29,7 +29,7 @@ export interface AdminAccount {
 
 export type ShiftCode = 'Shift A' | 'Shift B' | 'Shift C' | 'Custom';
 
-export type DayAttendanceStatus = 'Present' | 'Absent' | 'Week Off' | 'Leave';
+export type DayAttendanceStatus = 'Present' | 'Half Day' | 'Absent' | 'Week Off' | 'Leave';
 
 export interface ShiftDefinition {
   code: ShiftCode;
@@ -43,6 +43,8 @@ export interface ShiftDefinition {
 
 export interface EmployeeProfile {
   id: string;
+  ownerAdminId: string;
+  ownerEmpKey: string; // `${ownerAdminId}__${empCode}`
   empCode: string;
   name: string;
   initials: string;
@@ -68,6 +70,8 @@ export interface EmployeeProfile {
 
 export interface DailyAttendanceEntry {
   id: string;
+  ownerAdminId: string;
+  ownerEmpKey: string;
   empCode: string;
   date: string; // YYYY-MM-DD
   status: DayAttendanceStatus;
@@ -78,11 +82,14 @@ export interface DailyAttendanceEntry {
   workedHours: number;
   otHours: number;
   otManualOverride?: boolean;
+  source?: 'qr' | 'admin' | 'leave' | 'seed';
   note?: string;
 }
 
 export interface LeaveRequestItem {
   id: string;
+  ownerAdminId: string;
+  ownerEmpKey: string;
   empCode: string;
   empName: string;
   department: string;
@@ -97,7 +104,8 @@ export interface LeaveRequestItem {
 
 export interface QrStation {
   id: string;
-  code: string;     // e.g. ATTENDPRO:MAIN-GATE
+  ownerAdminId: string;
+  code: string;     // e.g. ATTENDPRO:STATION:ADMIN-MAIN
   label: string;    // e.g. Main Office Entrance
   location: string; // e.g. Bengaluru HQ
   createdAt: string;
@@ -105,6 +113,8 @@ export interface QrStation {
 
 export interface LiveScanEvent {
   id: string;
+  ownerAdminId: string;
+  ownerEmpKey: string;
   empCode: string;
   empName: string;
   department: string;
@@ -115,9 +125,11 @@ export interface LiveScanEvent {
   stationLabel: string;
   workedHours?: number;
   otHours?: number;
+  statusResult?: DayAttendanceStatus;
 }
 
 export interface OrganizationSettings {
+  ownerAdminId: string;
   companyName: string;
   timezone: string;
   adminName: string;

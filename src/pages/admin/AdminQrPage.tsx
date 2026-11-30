@@ -14,6 +14,12 @@ export const AdminQrPage: React.FC = () => {
   const selectedStation = qrStations.find((s) => s.id === selectedStationId) ?? qrStations[0];
 
   useEffect(() => {
+    if (qrStations.length > 0 && !qrStations.some((s) => s.id === selectedStationId)) {
+      setSelectedStationId(qrStations[0].id);
+    }
+  }, [qrStations, selectedStationId]);
+
+  useEffect(() => {
     if (!selectedStation) return;
     let active = true;
     QRCode.toDataURL(selectedStation.code, {
@@ -302,15 +308,30 @@ export const AdminQrPage: React.FC = () => {
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${
-                        ev.action === 'Clock In'
-                          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                          : 'text-slate-800 bg-slate-100 border-slate-200'
-                      }`}
-                    >
-                      {ev.action} · {formatTime12Ist(ev.time24Ist)}
-                    </span>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${
+                          ev.action === 'Clock In'
+                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                            : 'text-slate-800 bg-slate-100 border-slate-200'
+                        }`}
+                      >
+                        {ev.action} · {formatTime12Ist(ev.time24Ist)}
+                      </span>
+                      {ev.statusResult && ev.action === 'Clock Out' && (
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold ${
+                            ev.statusResult === 'Present'
+                              ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                              : ev.statusResult === 'Half Day'
+                              ? 'text-amber-700 bg-amber-50 border-amber-200'
+                              : 'text-rose-700 bg-rose-50 border-rose-200'
+                          }`}
+                        >
+                          {ev.statusResult}
+                        </span>
+                      )}
+                    </div>
                     {ev.workedHours !== undefined && (
                       <div className="text-[11px] font-mono text-slate-600 mt-1 tabular-nums">
                         Worked {formatHoursLabel(ev.workedHours)}

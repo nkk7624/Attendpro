@@ -189,9 +189,9 @@ export const AdminReportsPage: React.FC<{
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-          <div className="text-xs text-slate-500">Absent / Leave</div>
-          <div className="text-2xl font-display font-bold text-rose-700 font-mono tabular-nums mt-1">
-            {totals.absentDays} / {totals.leaveDays}
+          <div className="text-xs text-slate-500">Half Days / Absent</div>
+          <div className="text-2xl font-display font-bold text-amber-700 font-mono tabular-nums mt-1">
+            {totals.halfDays} <span className="text-sm text-rose-700">/ {totals.absentDays}</span>
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3.5">
@@ -233,6 +233,7 @@ export const AdminReportsPage: React.FC<{
                 <th className="py-3 px-4">Shift (IST)</th>
                 <th className="py-3 px-4 text-right">Target/Day</th>
                 <th className="py-3 px-4 text-right">Present</th>
+                <th className="py-3 px-4 text-right">Half Day</th>
                 <th className="py-3 px-4 text-right">Absent</th>
                 <th className="py-3 px-4 text-right">Week Off</th>
                 <th className="py-3 px-4 text-right">Leave</th>
@@ -267,6 +268,9 @@ export const AdminReportsPage: React.FC<{
                   </td>
                   <td className="py-3 px-4 font-mono text-xs font-semibold text-emerald-700 text-right tabular-nums">
                     {r.presentDays}
+                  </td>
+                  <td className="py-3 px-4 font-mono text-xs font-semibold text-amber-700 text-right tabular-nums">
+                    {r.halfDays}
                   </td>
                   <td className="py-3 px-4 font-mono text-xs font-semibold text-rose-700 text-right tabular-nums">
                     {r.absentDays}
@@ -320,6 +324,9 @@ export const AdminReportsPage: React.FC<{
                   <td className="py-3 px-4 font-mono text-xs font-bold text-emerald-700 text-right tabular-nums">
                     {totals.presentDays}
                   </td>
+                  <td className="py-3 px-4 font-mono text-xs font-bold text-amber-700 text-right tabular-nums">
+                    {totals.halfDays}
+                  </td>
                   <td className="py-3 px-4 font-mono text-xs font-bold text-rose-700 text-right tabular-nums">
                     {totals.absentDays}
                   </td>
@@ -343,7 +350,7 @@ export const AdminReportsPage: React.FC<{
               )}
               {filteredRows.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="py-10 text-center text-sm text-slate-500">
+                  <td colSpan={12} className="py-10 text-center text-sm text-slate-500">
                     No employees match your filter.
                   </td>
                 </tr>

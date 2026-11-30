@@ -21,7 +21,7 @@ import { EmployeePortalPage } from './pages/employee/EmployeePortalPage';
 const AppRouter: React.FC = () => {
   const { route, navigate, employees, adminSession } = useApp();
   const [selectedCalendarEmpCode, setSelectedCalendarEmpCode] = useState<string>(
-    employees[0]?.empCode || 'EMP-101'
+    employees[0]?.empCode || ''
   );
 
   useEffect(() => {

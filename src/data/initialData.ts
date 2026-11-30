@@ -7,11 +7,13 @@ import type {
   QrStation,
 } from '../types/attendpro';
 import {
-  addMinutesToTime,
   calculateOtHours,
   calculateWorkedFromTimes,
+  getIstTodayIso,
   SHIFT_DEFINITIONS,
 } from '../utils/shiftEngine';
+
+export const DEMO_ADMIN_ID = 'demo-admin';
 
 export const AVATARS = {
   sarah: '/src/assets/images/avatar_sarah_jenkins_1796012755597.jpg',
@@ -22,17 +24,55 @@ export const AVATARS = {
   rachel: '/src/assets/images/avatar_rachel_adams_1796012757860.jpg',
 };
 
+export function makeOwnerEmpKey(ownerAdminId: string, empCode: string): string {
+  return `${ownerAdminId.trim().toLowerCase()}__${empCode.trim().toUpperCase()}`;
+}
+
+export function buildDefaultOrgSettings(
+  ownerAdminId: string,
+  adminName = 'Admin',
+  companyName = 'AttendPro India'
+): OrganizationSettings {
+  return {
+    ownerAdminId,
+    companyName: companyName.trim() || 'AttendPro India',
+    timezone: 'Asia/Kolkata (IST +05:30)',
+    adminName: adminName.trim() || 'Admin',
+    adminEmail: `${ownerAdminId.toLowerCase()}@attendpro.in`,
+    defaultWeekOffDays: [0],
+  };
+}
+
+export function buildDefaultQrStation(ownerAdminId: string, companyName = 'Main Office'): QrStation {
+  const safeSlug = ownerAdminId
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return {
+    id: `qr-${ownerAdminId}-main`,
+    ownerAdminId,
+    code: `ATTENDPRO:STATION:${safeSlug}-MAIN-GATE`,
+    label: 'Main Office Entrance',
+    location: `${companyName.trim() || 'Office'} · Main Gate`,
+    createdAt: getIstTodayIso(),
+  };
+}
+
 export const INITIAL_ORG_SETTINGS: OrganizationSettings = {
+  ownerAdminId: DEMO_ADMIN_ID,
   companyName: 'AttendPro India',
   timezone: 'Asia/Kolkata (IST +05:30)',
   adminName: 'Meera Deshmukh',
   adminEmail: 'admin@attendpro.in',
-  defaultWeekOffDays: [0], // Sunday
+  defaultWeekOffDays: [0],
 };
 
 export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
   {
-    id: 'emp-1',
+    id: `emp-${DEMO_ADMIN_ID}-1`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-101'),
     empCode: 'EMP-101',
     name: 'Aarav Sharma',
     initials: 'AS',
@@ -52,7 +92,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     leaveBalances: { paid: 12, sick: 6, casual: 5 },
   },
   {
-    id: 'emp-2',
+    id: `emp-${DEMO_ADMIN_ID}-2`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-102'),
     empCode: 'EMP-102',
     name: 'Priya Nair',
     initials: 'PN',
@@ -72,7 +114,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     leaveBalances: { paid: 10, sick: 5, casual: 4 },
   },
   {
-    id: 'emp-3',
+    id: `emp-${DEMO_ADMIN_ID}-3`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-103'),
     empCode: 'EMP-103',
     name: 'Rohan Verma',
     initials: 'RV',
@@ -92,7 +136,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     leaveBalances: { paid: 14, sick: 7, casual: 6 },
   },
   {
-    id: 'emp-4',
+    id: `emp-${DEMO_ADMIN_ID}-4`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-104'),
     empCode: 'EMP-104',
     name: 'Ananya Iyer',
     initials: 'AI',
@@ -107,12 +153,14 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     shift: 'Shift A',
     shiftStart: SHIFT_DEFINITIONS['Shift A'].startTime,
     shiftEnd: SHIFT_DEFINITIONS['Shift A'].endTime,
-    customWorkHours: 8.0, // Customized daily target (8h instead of 8.5h)
+    customWorkHours: 8.0,
     weekOffDays: [0],
     leaveBalances: { paid: 9, sick: 6, casual: 3 },
   },
   {
-    id: 'emp-5',
+    id: `emp-${DEMO_ADMIN_ID}-5`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-105'),
     empCode: 'EMP-105',
     name: 'Vikram Patel',
     initials: 'VP',
@@ -123,6 +171,7 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     location: 'Ahmedabad Hub',
     joiningDate: '2023-08-20',
     status: 'Active',
+    avatarUrl: AVATARS.sarah,
     shift: 'Shift B',
     shiftStart: SHIFT_DEFINITIONS['Shift B'].startTime,
     shiftEnd: SHIFT_DEFINITIONS['Shift B'].endTime,
@@ -131,7 +180,9 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     leaveBalances: { paid: 11, sick: 4, casual: 5 },
   },
   {
-    id: 'emp-6',
+    id: `emp-${DEMO_ADMIN_ID}-6`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-106'),
     empCode: 'EMP-106',
     name: 'Sneha Kulkarni',
     initials: 'SK',
@@ -146,178 +197,207 @@ export const INITIAL_EMPLOYEES: EmployeeProfile[] = [
     shift: 'Shift C',
     shiftStart: SHIFT_DEFINITIONS['Shift C'].startTime,
     shiftEnd: SHIFT_DEFINITIONS['Shift C'].endTime,
-    customWorkHours: 7.5, // Customized daily target for Shift C
+    customWorkHours: 7.5,
     weekOffDays: [0, 6],
     leaveBalances: { paid: 8, sick: 6, casual: 4 },
   },
 ];
 
-export function generateMonthEntriesForEmployee(
-  emp: EmployeeProfile,
-  yearMonth: string,
-  seededOverrides?: Record<string, Partial<DailyAttendanceEntry>>
-): DailyAttendanceEntry[] {
-  const [yStr, mStr] = yearMonth.split('-');
-  const year = Number(yStr);
-  const month = Number(mStr);
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const entries: DailyAttendanceEntry[] = [];
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    const iso = `${yearMonth}-${String(day).padStart(2, '0')}`;
-    const weekday = new Date(year, month - 1, day).getDay();
-    const isWeekOff = emp.weekOffDays.includes(weekday);
-    const seed = seededOverrides?.[iso];
-
-    if (seed) {
-      const status = seed.status ?? (isWeekOff ? 'Week Off' : 'Present');
-      const checkIn = seed.checkIn ?? (status === 'Present' ? emp.shiftStart : undefined);
-      const checkOut = seed.checkOut ?? (status === 'Present' ? emp.shiftEnd : undefined);
-      const workedHours =
-        seed.workedHours !== undefined
-          ? seed.workedHours
-          : status === 'Present'
-          ? calculateWorkedFromTimes(checkIn, checkOut)
-          : 0;
-      const otHours =
-        seed.otHours !== undefined
-          ? seed.otHours
-          : status === 'Present'
-          ? calculateOtHours(workedHours, emp.customWorkHours, isWeekOff)
-          : 0;
-      entries.push({
-        id: `${emp.empCode}-${iso}`,
-        empCode: emp.empCode,
-        date: iso,
-        status,
-        shift: seed.shift ?? emp.shift,
-        targetHours: emp.customWorkHours,
-        checkIn,
-        checkOut,
-        workedHours,
-        otHours,
-        otManualOverride: seed.otManualOverride,
-        note: seed.note,
-      });
-      continue;
-    }
-
-    if (isWeekOff) {
-      entries.push({
-        id: `${emp.empCode}-${iso}`,
-        empCode: emp.empCode,
-        date: iso,
-        status: 'Week Off',
-        shift: emp.shift,
-        targetHours: emp.customWorkHours,
-        workedHours: 0,
-        otHours: 0,
-        note: 'Weekly off',
-      });
-      continue;
-    }
-
-    // Deterministic pattern for realistic demo data
-    const hash = (day * 7 + emp.empCode.charCodeAt(emp.empCode.length - 1)) % 19;
-    if (hash === 3) {
-      entries.push({
-        id: `${emp.empCode}-${iso}`,
-        empCode: emp.empCode,
-        date: iso,
-        status: 'Absent',
-        shift: emp.shift,
-        targetHours: emp.customWorkHours,
-        workedHours: 0,
-        otHours: 0,
-        note: 'Unplanned absence',
-      });
-    } else if (hash === 11) {
-      entries.push({
-        id: `${emp.empCode}-${iso}`,
-        empCode: emp.empCode,
-        date: iso,
-        status: 'Leave',
-        shift: emp.shift,
-        targetHours: emp.customWorkHours,
-        workedHours: 0,
-        otHours: 0,
-        note: 'Approved leave',
-      });
-    } else {
-      // Standard present day, with occasional OT
-      const extraMins = hash === 1 ? 90 : hash === 5 ? 60 : hash === 9 ? 120 : hash === 14 ? 45 : 0;
-      const checkIn = emp.shiftStart;
-      const baseEndMinutes = Math.round(emp.customWorkHours * 60);
-      const checkOut = addMinutesToTime(checkIn, baseEndMinutes + extraMins);
-      const workedHours = calculateWorkedFromTimes(checkIn, checkOut);
-      const otHours = calculateOtHours(workedHours, emp.customWorkHours, false);
-      entries.push({
-        id: `${emp.empCode}-${iso}`,
-        empCode: emp.empCode,
-        date: iso,
-        status: 'Present',
-        shift: emp.shift,
-        targetHours: emp.customWorkHours,
-        checkIn,
-        checkOut,
-        workedHours,
-        otHours,
-        note: otHours > 0 ? 'Extended shift coverage' : undefined,
-      });
-    }
-  }
-
-  return entries;
-}
-
 function buildInitialAttendance(): DailyAttendanceEntry[] {
-  const months = ['2026-10', '2026-11'];
-  const all: DailyAttendanceEntry[] = [];
+  const empByCode = new Map(INITIAL_EMPLOYEES.map((e) => [e.empCode, e]));
 
-  const overrides: Record<string, Record<string, Partial<DailyAttendanceEntry>>> = {
-    'EMP-101': {
-      '2026-11-04': { status: 'Present', checkIn: '06:00', checkOut: '16:00', note: 'Morning handover OT' },
-      '2026-11-11': { status: 'Absent', note: 'Missed shift' },
-      '2026-11-18': { status: 'Leave', note: 'Casual Leave' },
-      '2026-11-25': { status: 'Present', checkIn: '06:00', checkOut: '15:30', note: 'Extra 1h stock check' },
-      '2026-11-30': { status: 'Present', checkIn: '05:58', checkOut: '14:30' },
+  const tracked: Array<{
+    empCode: string;
+    date: string;
+    status: DailyAttendanceEntry['status'];
+    checkIn?: string;
+    checkOut?: string;
+    workedHours?: number;
+    otHours?: number;
+    source: DailyAttendanceEntry['source'];
+    note?: string;
+  }> = [
+    {
+      empCode: 'EMP-101',
+      date: '2026-11-26',
+      status: 'Present',
+      checkIn: '06:00',
+      checkOut: '15:30',
+      source: 'qr',
+      note: 'QR Clock Out (Main Office Entrance)',
     },
-    'EMP-102': {
-      '2026-11-06': { status: 'Present', checkIn: '14:30', checkOut: '00:30', note: 'Late escalation OT' },
-      '2026-11-12': { status: 'Leave', note: 'Sick Leave' },
-      '2026-11-30': { status: 'Present', checkIn: '14:25', checkOut: '23:00' },
+    {
+      empCode: 'EMP-101',
+      date: '2026-11-28',
+      status: 'Half Day',
+      checkIn: '06:00',
+      checkOut: '11:30',
+      source: 'qr',
+      note: 'QR Clock Out (Main Office Entrance · Half Day)',
     },
-    'EMP-103': {
-      '2026-11-05': { status: 'Present', checkIn: '23:00', checkOut: '07:30', note: 'Night maintenance OT' },
-      '2026-11-19': { status: 'Present', checkIn: '23:00', checkOut: '08:00', note: 'Server backup OT' },
-      '2026-11-30': { status: 'Present', checkIn: '22:55', checkOut: '06:00' },
+    {
+      empCode: 'EMP-101',
+      date: '2026-11-29',
+      status: 'Absent',
+      checkIn: '06:00',
+      checkOut: '08:30',
+      source: 'qr',
+      note: 'QR Clock Out (Under 4h worked -> Absent)',
     },
-    'EMP-104': {
-      '2026-11-30': { status: 'Present', checkIn: '06:00', checkOut: '14:30', note: 'Worked 8h 30m (0h 30m OT vs 8h custom)' },
+    {
+      empCode: 'EMP-101',
+      date: '2026-11-30',
+      status: 'Present',
+      checkIn: '05:58',
+      workedHours: 0,
+      otHours: 0,
+      source: 'qr',
+      note: 'QR Clock In (Main Office Entrance · Active shift)',
     },
-    'EMP-105': {
-      '2026-11-30': { status: 'Absent', note: 'Not clocked in yet' },
+    {
+      empCode: 'EMP-102',
+      date: '2026-11-27',
+      status: 'Present',
+      checkIn: '14:30',
+      checkOut: '00:00',
+      source: 'qr',
+      note: 'QR Clock Out (Mumbai Support Floor)',
     },
-    'EMP-106': {
-      '2026-11-28': { status: 'Leave', note: 'Paid Leave' },
-      '2026-11-29': { status: 'Week Off', note: 'Weekly off' },
-      '2026-11-30': { status: 'Leave', note: 'Paid Leave' },
+    {
+      empCode: 'EMP-102',
+      date: '2026-11-29',
+      status: 'Half Day',
+      checkIn: '14:30',
+      checkOut: '20:00',
+      source: 'qr',
+      note: 'QR Clock Out (Mumbai Support Floor · Half Day)',
     },
-  };
+    {
+      empCode: 'EMP-102',
+      date: '2026-11-30',
+      status: 'Present',
+      checkIn: '14:25',
+      workedHours: 0,
+      otHours: 0,
+      source: 'qr',
+      note: 'QR Clock In (Mumbai Support Floor · Active shift)',
+    },
+    {
+      empCode: 'EMP-103',
+      date: '2026-11-27',
+      status: 'Present',
+      checkIn: '23:00',
+      checkOut: '07:30',
+      source: 'qr',
+      note: 'QR Clock Out (Pune Night Ops Gate)',
+    },
+    {
+      empCode: 'EMP-103',
+      date: '2026-11-30',
+      status: 'Present',
+      checkIn: '22:55',
+      checkOut: '06:00',
+      source: 'qr',
+      note: 'QR Clock Out (Pune Night Ops Gate)',
+    },
+    {
+      empCode: 'EMP-104',
+      date: '2026-11-28',
+      status: 'Half Day',
+      checkIn: '06:00',
+      checkOut: '11:00',
+      source: 'qr',
+      note: 'QR Clock Out (Main Office Entrance · Half Day)',
+    },
+    {
+      empCode: 'EMP-104',
+      date: '2026-11-30',
+      status: 'Present',
+      checkIn: '06:00',
+      checkOut: '14:30',
+      source: 'qr',
+      note: 'QR Clock Out (Main Office Entrance · 0h 30m OT vs 8h custom)',
+    },
+    {
+      empCode: 'EMP-105',
+      date: '2026-11-28',
+      status: 'Absent',
+      checkIn: '14:30',
+      checkOut: '17:45',
+      source: 'qr',
+      note: 'QR Clock Out (Under 4h worked -> Absent)',
+    },
+    {
+      empCode: 'EMP-106',
+      date: '2026-11-28',
+      status: 'Leave',
+      workedHours: 0,
+      otHours: 0,
+      source: 'leave',
+      note: 'Paid Leave: Out of station family trip',
+    },
+    {
+      empCode: 'EMP-106',
+      date: '2026-11-29',
+      status: 'Week Off',
+      workedHours: 0,
+      otHours: 0,
+      source: 'admin',
+      note: 'Weekly off',
+    },
+    {
+      empCode: 'EMP-106',
+      date: '2026-11-30',
+      status: 'Leave',
+      workedHours: 0,
+      otHours: 0,
+      source: 'leave',
+      note: 'Paid Leave: Out of station family trip',
+    },
+  ];
 
-  for (const emp of INITIAL_EMPLOYEES) {
-    for (const ym of months) {
-      all.push(...generateMonthEntriesForEmployee(emp, ym, overrides[emp.empCode]));
-    }
-  }
-  return all;
+  return tracked.map((item) => {
+    const emp = empByCode.get(item.empCode);
+    const targetHours = emp?.customWorkHours ?? 8.5;
+    const worked =
+      item.workedHours !== undefined
+        ? item.workedHours
+        : item.checkIn && item.checkOut
+        ? calculateWorkedFromTimes(item.checkIn, item.checkOut)
+        : 0;
+    const ot =
+      item.otHours !== undefined
+        ? item.otHours
+        : item.status === 'Present' && item.checkOut
+        ? calculateOtHours(worked, targetHours, false)
+        : 0;
+
+    return {
+      id: `${DEMO_ADMIN_ID}__${item.empCode}-${item.date}`,
+      ownerAdminId: DEMO_ADMIN_ID,
+      ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, item.empCode),
+      empCode: item.empCode,
+      date: item.date,
+      status: item.status,
+      shift: emp?.shift ?? 'Shift A',
+      targetHours,
+      checkIn: item.checkIn,
+      checkOut: item.checkOut,
+      workedHours: worked,
+      otHours: ot,
+      source: item.source,
+      note: item.note,
+    };
+  });
 }
 
 export const INITIAL_ATTENDANCE: DailyAttendanceEntry[] = buildInitialAttendance();
 
 export const INITIAL_LEAVE_REQUESTS: LeaveRequestItem[] = [
   {
-    id: 'lv-1',
+    id: `lv-${DEMO_ADMIN_ID}-1`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-101'),
     empCode: 'EMP-101',
     empName: 'Aarav Sharma',
     department: 'Operations',
@@ -330,7 +410,9 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequestItem[] = [
     appliedOn: '2026-11-12',
   },
   {
-    id: 'lv-2',
+    id: `lv-${DEMO_ADMIN_ID}-2`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-102'),
     empCode: 'EMP-102',
     empName: 'Priya Nair',
     department: 'Support',
@@ -343,7 +425,9 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequestItem[] = [
     appliedOn: '2026-11-11',
   },
   {
-    id: 'lv-3',
+    id: `lv-${DEMO_ADMIN_ID}-3`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-104'),
     empCode: 'EMP-104',
     empName: 'Ananya Iyer',
     department: 'Quality Assurance',
@@ -356,7 +440,9 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequestItem[] = [
     appliedOn: '2026-11-27',
   },
   {
-    id: 'lv-4',
+    id: `lv-${DEMO_ADMIN_ID}-4`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-103'),
     empCode: 'EMP-103',
     empName: 'Rohan Verma',
     department: 'IT & Infra',
@@ -369,7 +455,9 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequestItem[] = [
     appliedOn: '2026-11-28',
   },
   {
-    id: 'lv-5',
+    id: `lv-${DEMO_ADMIN_ID}-5`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-106'),
     empCode: 'EMP-106',
     empName: 'Sneha Kulkarni',
     department: 'Operations',
@@ -385,22 +473,25 @@ export const INITIAL_LEAVE_REQUESTS: LeaveRequestItem[] = [
 
 export const INITIAL_QR_STATIONS: QrStation[] = [
   {
-    id: 'qr-main',
-    code: 'ATTENDPRO:STATION:MAIN-GATE',
+    id: `qr-${DEMO_ADMIN_ID}-main`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    code: 'ATTENDPRO:STATION:DEMO-ADMIN-MAIN-GATE',
     label: 'Main Office Entrance',
     location: 'Bengaluru HQ · Ground Floor',
     createdAt: '2026-11-01',
   },
   {
-    id: 'qr-mumbai',
-    code: 'ATTENDPRO:STATION:MUMBAI-HUB',
+    id: `qr-${DEMO_ADMIN_ID}-mumbai`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    code: 'ATTENDPRO:STATION:DEMO-ADMIN-MUMBAI-HUB',
     label: 'Mumbai Support Floor',
     location: 'Mumbai Hub · Reception',
     createdAt: '2026-11-05',
   },
   {
-    id: 'qr-pune',
-    code: 'ATTENDPRO:STATION:PUNE-TECH',
+    id: `qr-${DEMO_ADMIN_ID}-pune`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    code: 'ATTENDPRO:STATION:DEMO-ADMIN-PUNE-TECH',
     label: 'Pune Night Ops Gate',
     location: 'Pune Tech Center · Bay 2',
     createdAt: '2026-11-10',
@@ -409,7 +500,9 @@ export const INITIAL_QR_STATIONS: QrStation[] = [
 
 export const INITIAL_LIVE_SCANS: LiveScanEvent[] = [
   {
-    id: 'sc-1',
+    id: `sc-${DEMO_ADMIN_ID}-1`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-101'),
     empCode: 'EMP-101',
     empName: 'Aarav Sharma',
     department: 'Operations',
@@ -418,9 +511,12 @@ export const INITIAL_LIVE_SCANS: LiveScanEvent[] = [
     time24Ist: '05:58',
     date: '2026-11-30',
     stationLabel: 'Main Office Entrance',
+    statusResult: 'Present',
   },
   {
-    id: 'sc-2',
+    id: `sc-${DEMO_ADMIN_ID}-2`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-104'),
     empCode: 'EMP-104',
     empName: 'Ananya Iyer',
     department: 'Quality Assurance',
@@ -431,9 +527,12 @@ export const INITIAL_LIVE_SCANS: LiveScanEvent[] = [
     stationLabel: 'Main Office Entrance',
     workedHours: 8.5,
     otHours: 0.5,
+    statusResult: 'Present',
   },
   {
-    id: 'sc-3',
+    id: `sc-${DEMO_ADMIN_ID}-3`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-102'),
     empCode: 'EMP-102',
     empName: 'Priya Nair',
     department: 'Support',
@@ -442,5 +541,22 @@ export const INITIAL_LIVE_SCANS: LiveScanEvent[] = [
     time24Ist: '14:25',
     date: '2026-11-30',
     stationLabel: 'Mumbai Support Floor',
+    statusResult: 'Present',
+  },
+  {
+    id: `sc-${DEMO_ADMIN_ID}-4`,
+    ownerAdminId: DEMO_ADMIN_ID,
+    ownerEmpKey: makeOwnerEmpKey(DEMO_ADMIN_ID, 'EMP-101'),
+    empCode: 'EMP-101',
+    empName: 'Aarav Sharma',
+    department: 'Operations',
+    shift: 'Shift A',
+    action: 'Clock Out',
+    time24Ist: '11:30',
+    date: '2026-11-28',
+    stationLabel: 'Main Office Entrance',
+    workedHours: 5.5,
+    otHours: 0,
+    statusResult: 'Half Day',
   },
 ];

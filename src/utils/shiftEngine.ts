@@ -1,4 +1,4 @@
-import type { ShiftCode, ShiftDefinition } from '../types/attendpro';
+import type { DayAttendanceStatus, ShiftCode, ShiftDefinition } from '../types/attendpro';
 
 export const SHIFT_DEFINITIONS: Record<ShiftCode, ShiftDefinition> = {
   'Shift A': {
@@ -80,8 +80,31 @@ export function calculateOtHours(workedHours: number, targetHours: number, isWee
   if (isWeekOff) {
     return Math.round(safeWorked * 100) / 100;
   }
+  if (safeWorked < safeTarget) return 0;
   const extra = safeWorked - safeTarget;
   return extra > 0 ? Math.round(extra * 100) / 100 : 0;
+}
+
+/**
+ * Classifies tracked attendance from worked hours vs shift-wise target hours:
+ * - worked < 4h             => Absent (0h OT)
+ * - 4h <= worked < target   => Half Day (0h OT)
+ * - worked >= target        => Present (extra hours above target = OT)
+ */
+export function classifyAttendanceFromHours(
+  workedHours: number,
+  targetHours: number
+): { status: DayAttendanceStatus; otHours: number } {
+  const safeWorked = Math.max(0, Number.isFinite(workedHours) ? workedHours : 0);
+  const safeTarget = Math.max(0.5, Number.isFinite(targetHours) ? targetHours : 8.5);
+  if (safeWorked < 4) {
+    return { status: 'Absent', otHours: 0 };
+  }
+  if (safeWorked < safeTarget) {
+    return { status: 'Half Day', otHours: 0 };
+  }
+  const extra = Math.round((safeWorked - safeTarget) * 100) / 100;
+  return { status: 'Present', otHours: extra > 0 ? extra : 0 };
 }
 
 export function getIstNowString(): string {

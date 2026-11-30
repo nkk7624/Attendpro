@@ -15,14 +15,18 @@ export const AdminCalendarPage: React.FC<{
 }> = ({ initialEmpCode }) => {
   const { employees, getMonthEntriesForEmployee, orgSettings, addToast } = useApp();
   const [selectedCode, setSelectedCode] = useState<string>(
-    initialEmpCode || employees[0]?.empCode || 'EMP-101'
+    initialEmpCode || employees[0]?.empCode || ''
   );
   const [yearMonth, setYearMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   useEffect(() => {
-    if (initialEmpCode) setSelectedCode(initialEmpCode);
-  }, [initialEmpCode]);
+    if (initialEmpCode) {
+      setSelectedCode(initialEmpCode);
+    } else if (employees.length > 0 && !employees.some((e) => e.empCode === selectedCode)) {
+      setSelectedCode(employees[0].empCode);
+    }
+  }, [employees, initialEmpCode, selectedCode]);
 
   const selectedEmployee =
     employees.find((e) => e.empCode === selectedCode) ?? employees[0];

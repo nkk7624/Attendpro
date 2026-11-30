@@ -9,8 +9,8 @@ import {
   exportAllEmployeesPdf,
 } from '../../utils/reportExport';
 import {
-  calculateOtHours,
   calculateWorkedFromTimes,
+  classifyAttendanceFromHours,
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
@@ -54,7 +54,7 @@ export const AdminDashboardPage: React.FC<{
   const rows = useMemo(() => {
     return employees.map((emp) => {
       const monthEntries = getMonthEntriesForEmployee(emp.empCode, yearMonth);
-      const todayEntry = monthEntries.find((e) => e.date === todayIso) || monthEntries[monthEntries.length - 1];
+      const todayEntry = monthEntries.find((e) => e.date === todayIso);
       const monthWorked = monthEntries.reduce((sum, e) => sum + e.workedHours, 0);
       const monthOt = monthEntries.reduce((sum, e) => sum + e.otHours, 0);
       return { emp, todayEntry, monthWorked, monthOt };
@@ -63,7 +63,9 @@ export const AdminDashboardPage: React.FC<{
 
   const stats = useMemo(() => {
     const total = employees.length;
-    const present = rows.filter((r) => r.todayEntry?.status === 'Present').length;
+    const present = rows.filter(
+      (r) => r.todayEntry?.status === 'Present' || r.todayEntry?.status === 'Half Day'
+    ).length;
     const absentOrLeave = rows.filter(
       (r) => r.todayEntry?.status === 'Absent' || r.todayEntry?.status === 'Leave'
     ).length;
@@ -101,11 +103,15 @@ export const AdminDashboardPage: React.FC<{
   const handleQuickSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingEmp) return;
+    const includeTimes =
+      dayStatus === 'Present' ||
+      dayStatus === 'Half Day' ||
+      (dayStatus === 'Absent' && workedHours > 0);
     updateAttendanceDay(editingEmp.empCode, todayIso, {
       status: dayStatus,
-      checkIn: dayStatus === 'Present' ? checkIn : undefined,
-      checkOut: dayStatus === 'Present' ? checkOut : undefined,
-      workedHours: dayStatus === 'Present' ? workedHours : 0,
+      checkIn: includeTimes ? checkIn : undefined,
+      checkOut: includeTimes ? checkOut : undefined,
+      workedHours: includeTimes ? workedHours : 0,
       otHours: dayStatus === 'Present' ? otHours : 0,
       note: note.trim() || undefined,
     });
@@ -255,40 +261,51 @@ export const AdminDashboardPage: React.FC<{
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {liveScans.slice(0, 3).map((ev) => (
-            <div
-              key={ev.id}
-              className="border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2 bg-slate-50/50"
-            >
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900 truncate">
-                  {ev.empName} <span className="font-mono font-normal text-slate-500">({ev.empCode})</span>
-                </div>
-                <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                  {ev.shift} · {ev.stationLabel} · {formatShortDate(ev.date)}
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold ${
-                    ev.action === 'Clock In'
-                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                      : 'text-slate-800 bg-white border-slate-200'
-                  }`}
-                >
-                  {ev.action} · {formatTime12Ist(ev.time24Ist)}
-                </span>
-                {ev.workedHours !== undefined && (
-                  <div className="text-[11px] font-mono text-slate-600 mt-1 tabular-nums">
-                    {formatHoursLabel(ev.workedHours)}
-                    {ev.otHours && ev.otHours > 0 ? ` · +${formatHoursLabel(ev.otHours)} OT` : ''}
+        {liveScans.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {liveScans.slice(0, 3).map((ev) => (
+              <div
+                key={ev.id}
+                className="border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2 bg-slate-50/50"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 truncate">
+                    {ev.empName} <span className="font-mono font-normal text-slate-500">({ev.empCode})</span>
                   </div>
-                )}
+                  <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {ev.shift} · {ev.stationLabel} · {formatShortDate(ev.date)}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold ${
+                      ev.action === 'Clock In'
+                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                        : ev.statusResult === 'Half Day'
+                        ? 'text-amber-700 bg-amber-50 border-amber-200'
+                        : ev.statusResult === 'Absent'
+                        ? 'text-rose-700 bg-rose-50 border-rose-200'
+                        : 'text-slate-800 bg-white border-slate-200'
+                    }`}
+                  >
+                    {ev.action} · {formatTime12Ist(ev.time24Ist)}
+                    {ev.statusResult && ev.action === 'Clock Out' ? ` (${ev.statusResult})` : ''}
+                  </span>
+                  {ev.workedHours !== undefined && (
+                    <div className="text-[11px] font-mono text-slate-600 mt-1 tabular-nums">
+                      {formatHoursLabel(ev.workedHours)}
+                      {ev.otHours && ev.otHours > 0 ? ` · +${formatHoursLabel(ev.otHours)} OT` : ''}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg py-4 px-4 text-center">
+            No QR scans recorded for your employees yet. Print your QR poster and have employees scan in from their Employee ID dashboard.
+          </div>
+        )}
       </div>
 
       {/* Today's Attendance & Work Hours Table */}
@@ -348,15 +365,21 @@ export const AdminDashboardPage: React.FC<{
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredRows.map(({ emp, todayEntry, monthWorked, monthOt }) => {
-                const status = todayEntry?.status ?? 'Present';
+                const status = todayEntry?.status;
+                const statusLabel = status ?? 'Not Marked';
                 const statusClass =
                   status === 'Present'
                     ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                    : status === 'Half Day'
+                    ? 'text-amber-700 bg-amber-50 border-amber-200'
                     : status === 'Absent'
                     ? 'text-rose-700 bg-rose-50 border-rose-200'
                     : status === 'Leave'
                     ? 'text-blue-700 bg-blue-50 border-blue-200'
                     : 'text-slate-600 bg-slate-100 border-slate-200';
+                const hasPunchTimes =
+                  Boolean(todayEntry?.checkIn) &&
+                  (status === 'Present' || status === 'Half Day' || status === 'Absent');
 
                 return (
                   <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
@@ -384,11 +407,11 @@ export const AdminDashboardPage: React.FC<{
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${statusClass}`}
                       >
-                        {status}
+                        {statusLabel}
                       </span>
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-600 tabular-nums">
-                      {status === 'Present' && todayEntry?.checkIn
+                      {hasPunchTimes && todayEntry
                         ? `${formatTime12Ist(todayEntry.checkIn)} – ${formatTime12Ist(todayEntry.checkOut)}`
                         : '—'}
                     </td>
@@ -429,7 +452,9 @@ export const AdminDashboardPage: React.FC<{
               {filteredRows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-sm text-slate-500">
-                    No matching employees found.
+                    {employees.length === 0
+                      ? 'No employees added to your Admin panel yet. Click "Add Employee" above to get started.'
+                      : 'No matching employees found.'}
                   </td>
                 </tr>
               )}
@@ -466,12 +491,21 @@ export const AdminDashboardPage: React.FC<{
             <form onSubmit={handleQuickSave} className="p-5 flex flex-col gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['Present', 'Absent', 'Week Off', 'Leave'] as DayAttendanceStatus[]).map((st) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(['Present', 'Half Day', 'Absent', 'Week Off', 'Leave'] as DayAttendanceStatus[]).map((st) => (
                     <button
                       key={st}
                       type="button"
-                      onClick={() => setDayStatus(st)}
+                      onClick={() => {
+                        setDayStatus(st);
+                        if (st === 'Week Off' || st === 'Leave') {
+                          setWorkedHours(0);
+                          setOtHours(0);
+                        } else if (st === 'Absent' && workedHours >= 4) {
+                          setWorkedHours(0);
+                          setOtHours(0);
+                        }
+                      }}
                       className={`py-2 rounded-lg border text-xs font-semibold ${
                         dayStatus === st
                           ? 'bg-primary text-white border-primary'
@@ -484,7 +518,9 @@ export const AdminDashboardPage: React.FC<{
                 </div>
               </div>
 
-              {dayStatus === 'Present' && (
+              {(dayStatus === 'Present' ||
+                dayStatus === 'Half Day' ||
+                (dayStatus === 'Absent' && workedHours > 0)) && (
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -497,7 +533,9 @@ export const AdminDashboardPage: React.FC<{
                           setCheckIn(v);
                           const w = calculateWorkedFromTimes(v, checkOut);
                           setWorkedHours(w);
-                          setOtHours(calculateOtHours(w, editingEmp.customWorkHours));
+                          const classified = classifyAttendanceFromHours(w, editingEmp.customWorkHours);
+                          setDayStatus(classified.status);
+                          setOtHours(classified.otHours);
                         }}
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono"
                       />
@@ -512,7 +550,9 @@ export const AdminDashboardPage: React.FC<{
                           setCheckOut(v);
                           const w = calculateWorkedFromTimes(checkIn, v);
                           setWorkedHours(w);
-                          setOtHours(calculateOtHours(w, editingEmp.customWorkHours));
+                          const classified = classifyAttendanceFromHours(w, editingEmp.customWorkHours);
+                          setDayStatus(classified.status);
+                          setOtHours(classified.otHours);
                         }}
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono"
                       />
@@ -531,7 +571,9 @@ export const AdminDashboardPage: React.FC<{
                         onChange={(e) => {
                           const w = Math.max(0, Number(e.target.value) || 0);
                           setWorkedHours(w);
-                          setOtHours(calculateOtHours(w, editingEmp.customWorkHours));
+                          const classified = classifyAttendanceFromHours(w, editingEmp.customWorkHours);
+                          setDayStatus(classified.status);
+                          setOtHours(classified.otHours);
                         }}
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono"
                       />

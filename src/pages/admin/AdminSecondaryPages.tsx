@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { DEMO_ADMIN_ID } from '../../data/initialData';
 import { formatHoursLabel, SHIFT_DEFINITIONS } from '../../utils/shiftEngine';
 
 export const AdminSettingsPage: React.FC = () => {
-  const { orgSettings, updateOrgSettings, resetDemoData } = useApp();
+  const { orgSettings, updateOrgSettings, resetDemoData, adminSession } = useApp();
   const [companyName, setCompanyName] = useState(orgSettings.companyName);
   const [adminName, setAdminName] = useState(orgSettings.adminName);
   const [adminEmail, setAdminEmail] = useState(orgSettings.adminEmail);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    setCompanyName(orgSettings.companyName);
+    setAdminName(orgSettings.adminName);
+    setAdminEmail(orgSettings.adminEmail);
+  }, [orgSettings]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,34 +119,40 @@ export const AdminSettingsPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
           <div>
-            {confirmReset ? (
-              <div className="flex items-center gap-2">
+            {adminSession?.adminId === DEMO_ADMIN_ID ? (
+              confirmReset ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetDemoData();
+                      setConfirmReset(false);
+                    }}
+                    className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                  >
+                    Confirm Reset Data
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    resetDemoData();
-                    setConfirmReset(false);
-                  }}
-                  className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                  onClick={() => setConfirmReset(true)}
+                  className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700"
                 >
-                  Confirm Reset Data
+                  Reset Sample Data
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600"
-                >
-                  Cancel
-                </button>
-              </div>
+              )
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700"
-              >
-                Reset Sample Data
-              </button>
+              <span className="text-xs text-slate-500">
+                Private Admin Workspace · ID: <span className="font-mono font-semibold">{adminSession?.adminId}</span>
+              </span>
             )}
           </div>
 
