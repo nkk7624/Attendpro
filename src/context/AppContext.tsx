@@ -405,6 +405,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const ensuringQrRef = useRef<string | null>(null);
   const latestEmployeesRef = useRef<EmployeeProfile[]>([]);
+  const lastQrScanRef = useRef<
+    Record<string, { at: number; action: 'Clock In' | 'Clock Out' }>
+  >({});
 
   useEffect(() => {
     latestEmployeesRef.current = employees;
@@ -2377,6 +2380,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      const recentScan = lastQrScanRef.current[ownerEmpKey];
+      if (
+        action === 'Clock Out' &&
+        recentScan &&
+        recentScan.action === 'Clock In' &&
+        Date.now() - recentScan.at < 10_000
+      ) {
+        const inTimeIst = `${formatTime12Ist(current?.checkIn || now24)} IST`;
+        const msg = `Thank you, ${emp.name}. Your In Time (${inTimeIst}) was just recorded. Out Time will not be auto-saved together—scan again later when leaving to Clock Out.`;
+        addToast({
+          title: 'Clock In Already Saved',
+          description: msg,
+          tone: 'info',
+        });
+        return {
+          ok: false,
+          alreadyRecorded: 'Clock In',
+          action: 'Clock In',
+          timeIst: inTimeIst,
+          message: msg,
+        };
+      }
+
       const cleanedPayload = qrPayload.trim().toUpperCase();
       const ownerStations = qrStations.filter((s) => s.ownerAdminId === ownerAdminId);
       const matchedStation = ownerStations.find(
@@ -2511,6 +2537,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const savedProfile = updatedEmpProfile;
         setEmployees((prev) => prev.map((e) => (e.id === savedProfile.id ? savedProfile : e)));
       }
+
+      lastQrScanRef.current[ownerEmpKey] = { at: Date.now(), action };
 
       setAttendance((prev) => {
         const idx = prev.findIndex(
