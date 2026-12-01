@@ -3,11 +3,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../../context/AppContext';
 import type { DailyAttendanceEntry } from '../../types/attendpro';
 import {
+  detectShiftFromCheckInOut,
+  findActiveShiftEntry,
   formatHoursLabel,
+  formatShortDate,
   formatTime12Ist,
   getIstTime24,
   getIstTodayIso,
-  resolveShiftForQrClockIn,
 } from '../../utils/shiftEngine';
 
 interface QrScannerModalProps {
@@ -31,24 +33,32 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
 }) => {
   const { recordQrScan, qrStations, employees, attendance, addToast } = useApp();
   const todayIso = getIstTodayIso();
+  const now24 = getIstTime24();
   const empProfile = employees.find((e) => e.empCode.toUpperCase() === empCode.toUpperCase());
 
   const activeTodayEntry = useMemo(() => {
     if (todayEntry) return todayEntry;
-    return attendance.find(
+    const empEntries = attendance.filter(
       (a) =>
         a.empCode.toUpperCase() === empCode.toUpperCase() &&
-        a.date === todayIso &&
         (!empProfile?.ownerAdminId || a.ownerAdminId === empProfile.ownerAdminId)
     );
-  }, [attendance, empCode, empProfile?.ownerAdminId, todayEntry, todayIso]);
+    return findActiveShiftEntry(empEntries, todayIso, now24).entry;
+  }, [attendance, empCode, empProfile?.ownerAdminId, now24, todayEntry, todayIso]);
 
   const hasIn = Boolean(activeTodayEntry?.checkIn);
   const hasOut = Boolean(activeTodayEntry?.checkOut);
   const bothDone = hasIn && hasOut;
+  const isOvernightEntry = Boolean(activeTodayEntry && activeTodayEntry.date !== todayIso);
+  const dayRefLabel = isOvernightEntry
+    ? `your overnight shift (${formatShortDate(activeTodayEntry!.date)})`
+    : 'today';
 
-  const qrPreviewShift = empProfile
-    ? resolveShiftForQrClockIn(empProfile, todayIso, getIstTime24())
+  const qrClockInShift = empProfile
+    ? detectShiftFromCheckInOut(now24, undefined, empProfile)
+    : null;
+  const qrClockOutShift = empProfile
+    ? detectShiftFromCheckInOut(activeTodayEntry?.checkIn || now24, now24, empProfile)
     : null;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -174,10 +184,10 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
         : '';
 
       const respectfulMsg = bothDone
-        ? `Thank you, ${empName}. You have already added your In Time (${inIst}) and Out Time (${outIst}) for today. Redirecting you to your In & Out Time summary.`
+        ? `Thank you, ${empName}. You have already added your In Time (${inIst}) and Out Time (${outIst}) for ${dayRefLabel}. Redirecting you to your In & Out Time summary.`
         : actionMode === 'Clock In'
-        ? `Thank you, ${empName}. You have already added your In Time (${inIst}) for today. You can switch to Clock Out when ready, or view your In & Out Time section.`
-        : `Thank you, ${empName}. You have already added your Out Time (${outIst}) for today. Redirecting you to your In & Out Time summary.`;
+        ? `Thank you, ${empName}. You have already added your In Time (${inIst}) for ${dayRefLabel}. You can switch to Clock Out when ready, or view your In & Out Time section.`
+        : `Thank you, ${empName}. You have already added your Out Time (${outIst}) for ${dayRefLabel}. Redirecting you to your In & Out Time summary.`;
 
       setScanResult({
         ok: false,
@@ -283,6 +293,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
     alreadyRecordedForMode,
     bothDone,
     clearRedirectTimer,
+    dayRefLabel,
     empName,
     facingMode,
     handleDecodedPayload,
@@ -391,24 +402,26 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
             })}
           </div>
 
-          {empProfile && qrPreviewShift && (
+          {empProfile && qrClockInShift && qrClockOutShift && (
             <div className="px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex flex-col gap-1">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span>
                   {actionMode === 'Clock In' ? (
                     <>
-                      <strong className="text-indigo-800">{qrPreviewShift.shift}</strong> (
-                      {formatTime12Ist(qrPreviewShift.shiftStart)}–
-                      {formatTime12Ist(qrPreviewShift.shiftEnd)}) · Target:{' '}
+                      <strong className="text-indigo-800">{qrClockInShift.shift}</strong> (
+                      {formatTime12Ist(qrClockInShift.shiftStart)}–
+                      {formatTime12Ist(qrClockInShift.shiftEnd)}) · Target:{' '}
                       <span className="font-mono font-semibold text-slate-900">
-                        {formatHoursLabel(qrPreviewShift.customWorkHours)}
+                        {formatHoursLabel(qrClockInShift.targetHours)}
                       </span>
                     </>
                   ) : (
                     <>
-                      <strong className="text-slate-800">{empProfile.shift}</strong> Target:{' '}
-                      <span className="font-mono font-semibold text-slate-800">
-                        {formatHoursLabel(empProfile.customWorkHours)}
+                      <strong className="text-indigo-800">{qrClockOutShift.shift}</strong> (
+                      {formatTime12Ist(qrClockOutShift.shiftStart)}–
+                      {formatTime12Ist(qrClockOutShift.shiftEnd)}) · Target:{' '}
+                      <span className="font-mono font-semibold text-slate-900">
+                        {formatHoursLabel(qrClockOutShift.targetHours)}
                       </span>
                     </>
                   )}
@@ -417,13 +430,13 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                   &lt;4h: Absent · 4h–Target: Half Day · &ge;Target: Present + OT
                 </span>
               </div>
-              {actionMode === 'Clock In' && (
-                <div className="text-[11px] text-indigo-700 font-medium">
-                  {qrPreviewShift.autoFetchedByTime
-                    ? `Auto-fetched shift from current IST scan time (${qrPreviewShift.sourceLabel})`
-                    : qrPreviewShift.sourceLabel}
-                </div>
-              )}
+              <div className="text-[11px] text-indigo-700 font-medium">
+                {actionMode === 'Clock In'
+                  ? `Shift auto-detected from current Clock-In time (${formatTime12Ist(now24)} IST)`
+                  : isOvernightEntry
+                  ? `Overnight shift from ${formatShortDate(activeTodayEntry!.date)} · Out saves to check-in date`
+                  : `Shift updated dynamically from In & Out punch times`}
+              </div>
             </div>
           )}
 

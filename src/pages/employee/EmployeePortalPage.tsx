@@ -11,14 +11,18 @@ import {
   formatInr,
 } from '../../utils/reportExport';
 import {
+  detectShiftFromCheckInOut,
+  findActiveShiftEntry,
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
   getEffectiveShiftForDate,
   getIstNowString,
+  getIstTime24,
   getIstTodayIso,
   getMonthLabel,
   SHIFT_DEFINITIONS,
+  shiftIsoDate,
   WEEKDAY_NAMES,
 } from '../../utils/shiftEngine';
 
@@ -95,6 +99,8 @@ export const EmployeePortalPage: React.FC = () => {
     return () => window.clearInterval(t);
   }, []);
 
+  const yesterdayIso = useMemo(() => shiftIsoDate(todayIso, -1), [todayIso]);
+
   const employee = useMemo(() => {
     if (viewedEmployeeId) {
       const byId = employees.find((e) => e.id === viewedEmployeeId);
@@ -106,16 +112,39 @@ export const EmployeePortalPage: React.FC = () => {
     return undefined;
   }, [employees, viewedEmployeeCode, viewedEmployeeId]);
 
-  const todayEntry = useMemo(() => {
-    if (!employee) return undefined;
-    const entries = getTrackedEntriesForEmployee(employee.empCode, todayIso.slice(0, 7));
-    return entries.find((e) => e.date === todayIso);
-  }, [employee, getTrackedEntriesForEmployee, todayIso]);
+  const activeShift = useMemo(() => {
+    if (!employee) {
+      return {
+        entry: undefined,
+        targetDate: todayIso,
+        isOvernightCarryover: false,
+        recentlyCompletedOvernight: false,
+      };
+    }
+    const thisMonthEntries = getTrackedEntriesForEmployee(employee.empCode, todayIso.slice(0, 7));
+    const prevMonthYm = yesterdayIso.slice(0, 7);
+    const combined =
+      prevMonthYm !== todayIso.slice(0, 7)
+        ? [...getTrackedEntriesForEmployee(employee.empCode, prevMonthYm), ...thisMonthEntries]
+        : thisMonthEntries;
+    return findActiveShiftEntry(combined, todayIso, getIstTime24());
+  }, [employee, getTrackedEntriesForEmployee, todayIso, yesterdayIso]);
+
+  const todayEntry = activeShift.entry;
+  const activeTargetDate = activeShift.targetDate;
 
   const todayShift = useMemo(
     () => (employee ? getEffectiveShiftForDate(employee, todayIso) : null),
     [employee, todayIso]
   );
+
+  const activeDayShiftMeta = useMemo(() => {
+    if (!employee) return null;
+    if (todayEntry?.checkIn) {
+      return detectShiftFromCheckInOut(todayEntry.checkIn, todayEntry.checkOut, employee);
+    }
+    return null;
+  }, [employee, todayEntry?.checkIn, todayEntry?.checkOut]);
 
   const myLeaves = useMemo(() => {
     if (!employee) return [];
@@ -443,23 +472,27 @@ export const EmployeePortalPage: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-6 shrink-0 text-xs">
                 <div>
                   <div className="text-slate-500">
-                    {todayShift?.isNextDayOverride ? "Today's Scheduled Shift" : 'Assigned Shift (IST)'}
+                    {activeDayShiftMeta
+                      ? "Today's Punch Shift (IST)"
+                      : todayShift?.isNextDayOverride
+                      ? "Today's Scheduled Shift"
+                      : 'Default Shift (IST)'}
                   </div>
                   <div className="font-semibold text-slate-900 mt-0.5">
-                    {todayShift?.shift ?? employee.shift}
+                    {activeDayShiftMeta?.shift ?? todayShift?.shift ?? employee.shift}
                   </div>
                   <div className="font-mono text-slate-600 tabular-nums">
-                    {formatTime12Ist(todayShift?.shiftStart ?? employee.shiftStart)} –{' '}
-                    {formatTime12Ist(todayShift?.shiftEnd ?? employee.shiftEnd)}
+                    {formatTime12Ist(activeDayShiftMeta?.shiftStart ?? todayShift?.shiftStart ?? employee.shiftStart)} –{' '}
+                    {formatTime12Ist(activeDayShiftMeta?.shiftEnd ?? todayShift?.shiftEnd ?? employee.shiftEnd)}
                   </div>
                 </div>
                 <div>
                   <div className="text-slate-500">Daily Work Hours</div>
                   <div className="font-mono font-bold text-secondary mt-0.5 tabular-nums">
-                    {formatHoursLabel(todayShift?.customWorkHours ?? employee.customWorkHours)} / day
+                    {formatHoursLabel(activeDayShiftMeta?.targetHours ?? todayShift?.customWorkHours ?? employee.customWorkHours)} / day
                   </div>
                   <div className="text-slate-500">
-                    {SHIFT_DEFINITIONS[todayShift?.shift ?? employee.shift].name}
+                    {SHIFT_DEFINITIONS[activeDayShiftMeta?.shift ?? todayShift?.shift ?? employee.shift].name}
                   </div>
                 </div>
                 <div>
@@ -532,14 +565,21 @@ export const EmployeePortalPage: React.FC = () => {
                       event_available
                     </span>
                     <span>
-                      Your today&apos;s recorded In Time and Out Time are displayed below. No duplicate scan was saved.
+                      Your recorded In Time and Out Time for {formatShortDate(activeTargetDate)} are displayed below. No duplicate scan was saved.
                     </span>
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display font-bold text-base text-slate-900">
-                    Today&apos;s QR Check-In ({formatShortDate(todayIso)})
+                    {activeShift.isOvernightCarryover
+                      ? `Overnight Shift (${formatShortDate(activeTargetDate)})`
+                      : `Today's QR Check-In (${formatShortDate(todayIso)})`}
                   </span>
+                  {activeShift.isOvernightCarryover && (
+                    <span className="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-800">
+                      Saves to Check-In Date ({formatShortDate(activeTargetDate)})
+                    </span>
+                  )}
                   <span
                     className={`px-2 py-0.5 rounded border text-xs font-semibold ${
                       todayEntry?.status === 'Present'
@@ -555,10 +595,19 @@ export const EmployeePortalPage: React.FC = () => {
                   >
                     {todayEntry?.status ?? 'Not Scanned Today'}
                   </span>
-                  <span className="text-[11px] text-slate-500">
-                    (&lt;4h: Absent · 4h–{formatHoursLabel(employee.customWorkHours)}: Half Day · &ge;
-                    {formatHoursLabel(employee.customWorkHours)}: Present + OT)
-                  </span>
+                  {(() => {
+                    const ruleTarget =
+                      todayEntry?.targetHours ??
+                      activeDayShiftMeta?.targetHours ??
+                      todayShift?.customWorkHours ??
+                      employee.customWorkHours;
+                    return (
+                      <span className="text-[11px] text-slate-500">
+                        (&lt;4h: Absent · 4h–{formatHoursLabel(ruleTarget)}: Half Day · &ge;
+                        {formatHoursLabel(ruleTarget)}: Present + OT)
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
@@ -575,7 +624,7 @@ export const EmployeePortalPage: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500">Worked Today</div>
+                    <div className="text-slate-500">Worked Hours</div>
                     <div className="font-mono font-bold text-secondary text-sm mt-0.5 tabular-nums">
                       {todayEntry?.workedHours ? formatHoursLabel(todayEntry.workedHours) : '0h 00m'}
                     </div>
@@ -608,7 +657,9 @@ export const EmployeePortalPage: React.FC = () => {
                   </span>
                   <span>
                     {bothPunchesDone
-                      ? "Today's In & Out Recorded"
+                      ? activeShift.isOvernightCarryover
+                        ? 'Overnight In & Out Recorded'
+                        : "Today's In & Out Recorded"
                       : suggestedAction === 'Clock In'
                       ? 'Scan QR to Clock In'
                       : 'Scan QR to Clock Out'}

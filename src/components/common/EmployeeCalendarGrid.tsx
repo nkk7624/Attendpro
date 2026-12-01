@@ -4,11 +4,11 @@ import type { DailyAttendanceEntry, DayAttendanceStatus, EmployeeProfile } from 
 import {
   calculateWorkedFromTimes,
   classifyAttendanceFromHours,
+  detectShiftFromCheckInOut,
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
   getMonthLabel,
-  SHIFT_DEFINITIONS,
   shiftYearMonth,
   WEEKDAY_NAMES,
 } from '../../utils/shiftEngine';
@@ -198,8 +198,23 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
     return new Date(y, (m || 1) - 1, 1).getDay();
   }, [yearMonth]);
 
-  const applyHourClassification = (worked: number) => {
-    const classified = classifyAttendanceFromHours(worked, employee.customWorkHours);
+  const liveDetectedShift = useMemo(
+    () => detectShiftFromCheckInOut(editCheckIn, editCheckOut, employee),
+    [editCheckIn, editCheckOut, employee]
+  );
+
+  const selectedDayShift = useMemo(
+    () =>
+      detectShiftFromCheckInOut(
+        selectedEntry?.checkIn,
+        selectedEntry?.checkOut,
+        employee
+      ),
+    [employee, selectedEntry?.checkIn, selectedEntry?.checkOut]
+  );
+
+  const applyHourClassification = (worked: number, targetHours: number) => {
+    const classified = classifyAttendanceFromHours(worked, targetHours);
     setEditStatus(classified.status);
     if (!manualOt) {
       setEditOtHours(classified.otHours);
@@ -211,13 +226,14 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
     setEditCheckOut(nextOut);
     const worked = calculateWorkedFromTimes(nextIn, nextOut);
     setEditWorkedHours(worked);
-    applyHourClassification(worked);
+    const detected = detectShiftFromCheckInOut(nextIn, nextOut, employee);
+    applyHourClassification(worked, detected.targetHours);
   };
 
   const handleWorkedChange = (val: number) => {
     const safe = Math.max(0, Number.isFinite(val) ? val : 0);
     setEditWorkedHours(safe);
-    applyHourClassification(safe);
+    applyHourClassification(safe, liveDetectedShift.targetHours);
   };
 
   const handleStatusButtonClick = (st: DayAttendanceStatus) => {
@@ -227,13 +243,16 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
       setEditOtHours(0);
       setManualOt(false);
     } else if (st === 'Present' && editWorkedHours === 0) {
-      setEditCheckIn(employee.shiftStart);
-      setEditCheckOut(employee.shiftEnd);
-      const w = calculateWorkedFromTimes(employee.shiftStart, employee.shiftEnd);
+      const nextIn = editCheckIn || employee.shiftStart;
+      const nextOut = editCheckOut || employee.shiftEnd;
+      setEditCheckIn(nextIn);
+      setEditCheckOut(nextOut);
+      const w = calculateWorkedFromTimes(nextIn, nextOut);
+      const detected = detectShiftFromCheckInOut(nextIn, nextOut, employee);
       setEditWorkedHours(w);
-      setEditOtHours(classifyAttendanceFromHours(w, employee.customWorkHours).otHours);
-    } else if (st === 'Half Day' && (editWorkedHours < 4 || editWorkedHours >= employee.customWorkHours)) {
-      const halfHours = Math.max(4, Math.round((employee.customWorkHours / 2) * 100) / 100);
+      setEditOtHours(classifyAttendanceFromHours(w, detected.targetHours).otHours);
+    } else if (st === 'Half Day' && (editWorkedHours < 4 || editWorkedHours >= liveDetectedShift.targetHours)) {
+      const halfHours = Math.max(4, Math.round((liveDetectedShift.targetHours / 2) * 100) / 100);
       setEditWorkedHours(halfHours);
       setEditOtHours(0);
       setManualOt(false);
@@ -253,9 +272,14 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
       editStatus === 'Present' ||
       editStatus === 'Half Day' ||
       (editStatus === 'Absent' && editWorkedHours > 0);
+    const detected = includeTimes
+      ? detectShiftFromCheckInOut(editCheckIn, editCheckOut, employee)
+      : null;
 
     updateAttendanceDay(employee.empCode, selectedEntry.date, {
       status: editStatus,
+      shift: detected?.shift,
+      targetHours: detected?.targetHours,
       checkIn: includeTimes ? editCheckIn : undefined,
       checkOut: includeTimes ? editCheckOut : undefined,
       workedHours: includeTimes ? editWorkedHours : 0,
@@ -265,7 +289,6 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
     });
   };
 
-  const shiftMeta = SHIFT_DEFINITIONS[employee.shift];
   const filterOptions: StatusFilter[] = onlyTracked
     ? ['All', 'Present', 'Half Day', 'Absent', 'With OT']
     : ['All', 'Present', 'Half Day', 'Absent', 'Week Off', 'Leave', 'With OT'];
@@ -388,8 +411,8 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
             Showing <strong>only tracked days</strong> recorded by this app via QR scan or Admin entry.
           </span>
           <span className="font-mono text-[11px] text-slate-600">
-            Rules: &lt;4h = Absent · 4h–{formatHoursLabel(employee.customWorkHours)} = Half Day · &ge;
-            {formatHoursLabel(employee.customWorkHours)} = Present + OT
+            Rules ({selectedDayShift.shift}): &lt;4h = Absent · 4h–{formatHoursLabel(selectedDayShift.targetHours)} = Half Day · &ge;
+            {formatHoursLabel(selectedDayShift.targetHours)} = Present + OT
           </span>
         </div>
       )}
@@ -535,6 +558,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
                     <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Shift</th>
                     <th className="py-2.5 px-3">Status</th>
                     <th className="py-2.5 px-3">Check In (IST)</th>
                     <th className="py-2.5 px-3">Check Out (IST)</th>
@@ -558,6 +582,9 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                       >
                         <td className="py-2.5 px-3 font-mono text-xs font-semibold text-slate-900 tabular-nums">
                           {formatShortDate(entry.date)}
+                        </td>
+                        <td className="py-2.5 px-3 text-xs font-semibold text-indigo-800 whitespace-nowrap">
+                          {entry.shift}
                         </td>
                         <td className="py-2.5 px-3">
                           <span
@@ -590,7 +617,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   })}
                   {filteredEntries.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-sm text-slate-500">
+                      <td colSpan={8} className="py-8 text-center text-sm text-slate-500">
                         {onlyTracked
                           ? 'No tracked activity recorded yet for this month. Scan an Admin QR code to clock in.'
                           : 'No tracked days match this filter.'}
@@ -614,7 +641,8 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                     {formatShortDate(selectedEntry.date)}
                   </h3>
                   <div className="text-xs text-slate-500 mt-0.5">
-                    {employee.shift} · {shiftMeta.timeLabelIst}
+                    {(editable && showTimedInputs ? liveDetectedShift : selectedDayShift).shift} ·{' '}
+                    {(editable && showTimedInputs ? liveDetectedShift : selectedDayShift).timeLabelIst}
                   </div>
                 </div>
                 <span
@@ -712,7 +740,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                             className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
                           />
                           <span className="text-[11px] text-slate-500 mt-0.5 block">
-                            Daily target: {formatHoursLabel(employee.customWorkHours)}
+                            {liveDetectedShift.shift} target: {formatHoursLabel(liveDetectedShift.targetHours)}
                           </span>
                         </div>
 
@@ -724,7 +752,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                               onClick={() => {
                                 setManualOt(false);
                                 setEditOtHours(
-                                  classifyAttendanceFromHours(editWorkedHours, employee.customWorkHours).otHours
+                                  classifyAttendanceFromHours(editWorkedHours, liveDetectedShift.targetHours).otHours
                                 );
                               }}
                               className="text-[11px] font-semibold text-secondary hover:underline"
@@ -773,7 +801,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
               ) : (
                 <div className="flex flex-col gap-3 text-sm">
                   <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500">Assigned Shift</span>
+                    <span className="text-slate-500">Day Shift (Auto from Punch)</span>
                     <span className="font-semibold text-slate-900">{selectedEntry.shift}</span>
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-slate-100">

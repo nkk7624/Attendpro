@@ -11,6 +11,7 @@ import {
 import {
   calculateWorkedFromTimes,
   classifyAttendanceFromHours,
+  detectShiftFromCheckInOut,
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
@@ -97,7 +98,8 @@ export const AdminDashboardPage: React.FC<{
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter(({ emp, todayEntry }) => {
-      if (shiftFilter !== 'All' && emp.shift !== shiftFilter) return false;
+      const effectiveRowShift = todayEntry?.shift ?? emp.shift;
+      if (shiftFilter !== 'All' && effectiveRowShift !== shiftFilter) return false;
       if (
         statusFilter === 'PresentToday' &&
         todayEntry?.status !== 'Present' &&
@@ -155,6 +157,14 @@ export const AdminDashboardPage: React.FC<{
     setNote(todayEntry?.note || '');
   };
 
+  const quickEditDetectedShift = useMemo(
+    () =>
+      editingEmp
+        ? detectShiftFromCheckInOut(checkIn, checkOut, editingEmp)
+        : null,
+    [checkIn, checkOut, editingEmp]
+  );
+
   const handleQuickSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingEmp) return;
@@ -162,8 +172,13 @@ export const AdminDashboardPage: React.FC<{
       dayStatus === 'Present' ||
       dayStatus === 'Half Day' ||
       (dayStatus === 'Absent' && workedHours > 0);
+    const detected = includeTimes
+      ? detectShiftFromCheckInOut(checkIn, checkOut, editingEmp)
+      : null;
     updateAttendanceDay(editingEmp.empCode, todayIso, {
       status: dayStatus,
+      shift: detected?.shift,
+      targetHours: detected?.targetHours,
       checkIn: includeTimes ? checkIn : undefined,
       checkOut: includeTimes ? checkOut : undefined,
       workedHours: includeTimes ? workedHours : 0,
@@ -524,10 +539,22 @@ export const AdminDashboardPage: React.FC<{
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-xs font-semibold text-slate-900">{emp.shift}</div>
-                      <div className="text-[11px] font-mono text-slate-500 tabular-nums">
-                        {formatTime12Ist(emp.shiftStart)} – {formatTime12Ist(emp.shiftEnd)}
-                      </div>
+                      {(() => {
+                        const rowShiftMeta = todayEntry?.checkIn
+                          ? detectShiftFromCheckInOut(todayEntry.checkIn, todayEntry.checkOut, emp)
+                          : null;
+                        const shownShift = todayEntry?.shift ?? emp.shift;
+                        const shownStart = rowShiftMeta?.shiftStart ?? emp.shiftStart;
+                        const shownEnd = rowShiftMeta?.shiftEnd ?? emp.shiftEnd;
+                        return (
+                          <>
+                            <div className="text-xs font-semibold text-slate-900">{shownShift}</div>
+                            <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+                              {formatTime12Ist(shownStart)} – {formatTime12Ist(shownEnd)}
+                            </div>
+                          </>
+                        );
+                      })()}
                       {emp.nextShiftOverride && (
                         <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-800">
                           Next ({formatShortDate(emp.nextShiftOverride.effectiveDate)}): {emp.nextShiftOverride.shift}
@@ -535,7 +562,7 @@ export const AdminDashboardPage: React.FC<{
                       )}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700 tabular-nums">
-                      {formatHoursLabel(emp.customWorkHours)}
+                      {formatHoursLabel(todayEntry?.targetHours ?? emp.customWorkHours)}
                     </td>
                     <td className="py-3 px-4">
                       <span
@@ -723,10 +750,22 @@ export const AdminDashboardPage: React.FC<{
                           </div>
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-800">{emp.shift}</div>
-                          <div className="font-mono text-[11px] text-slate-500">
-                            {formatTime12Ist(emp.shiftStart)} – {formatTime12Ist(emp.shiftEnd)}
-                          </div>
+                          {(() => {
+                            const modalShiftMeta = todayEntry?.checkIn
+                              ? detectShiftFromCheckInOut(todayEntry.checkIn, todayEntry.checkOut, emp)
+                              : null;
+                            return (
+                              <>
+                                <div className="font-semibold text-slate-800">
+                                  {todayEntry?.shift ?? emp.shift}
+                                </div>
+                                <div className="font-mono text-[11px] text-slate-500">
+                                  {formatTime12Ist(modalShiftMeta?.shiftStart ?? emp.shiftStart)} –{' '}
+                                  {formatTime12Ist(modalShiftMeta?.shiftEnd ?? emp.shiftEnd)}
+                                </div>
+                              </>
+                            );
+                          })()}
                           <div className="text-[11px] text-slate-500 mt-0.5">{emp.location}</div>
                         </td>
                         <td className="py-3 px-4">
@@ -839,7 +878,8 @@ export const AdminDashboardPage: React.FC<{
                   Edit Today · {editingEmp.name}
                 </h3>
                 <p className="text-xs text-slate-300">
-                  {editingEmp.empCode} · {editingEmp.shift} (Target {formatHoursLabel(editingEmp.customWorkHours)})
+                  {editingEmp.empCode} · {quickEditDetectedShift?.shift ?? editingEmp.shift} (Target{' '}
+                  {formatHoursLabel(quickEditDetectedShift?.targetHours ?? editingEmp.customWorkHours)})
                 </p>
               </div>
               <button
@@ -896,7 +936,8 @@ export const AdminDashboardPage: React.FC<{
                           setCheckIn(v);
                           const w = calculateWorkedFromTimes(v, checkOut);
                           setWorkedHours(w);
-                          const classified = classifyAttendanceFromHours(w, editingEmp.customWorkHours);
+                          const detected = detectShiftFromCheckInOut(v, checkOut, editingEmp);
+                          const classified = classifyAttendanceFromHours(w, detected.targetHours);
                           setDayStatus(classified.status);
                           setOtHours(classified.otHours);
                         }}
@@ -913,7 +954,8 @@ export const AdminDashboardPage: React.FC<{
                           setCheckOut(v);
                           const w = calculateWorkedFromTimes(checkIn, v);
                           setWorkedHours(w);
-                          const classified = classifyAttendanceFromHours(w, editingEmp.customWorkHours);
+                          const detected = detectShiftFromCheckInOut(checkIn, v, editingEmp);
+                          const classified = classifyAttendanceFromHours(w, detected.targetHours);
                           setDayStatus(classified.status);
                           setOtHours(classified.otHours);
                         }}
@@ -934,7 +976,8 @@ export const AdminDashboardPage: React.FC<{
                         onChange={(e) => {
                           const w = Math.max(0, Number(e.target.value) || 0);
                           setWorkedHours(w);
-                          const classified = classifyAttendanceFromHours(w, editingEmp.customWorkHours);
+                          const targetHrs = quickEditDetectedShift?.targetHours ?? editingEmp.customWorkHours;
+                          const classified = classifyAttendanceFromHours(w, targetHrs);
                           setDayStatus(classified.status);
                           setOtHours(classified.otHours);
                         }}

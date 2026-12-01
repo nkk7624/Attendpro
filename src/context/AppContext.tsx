@@ -59,16 +59,18 @@ import {
   verifyAdminPassword,
 } from '../utils/adminAuthCrypto';
 import {
+  calculateActualElapsedHours,
   calculateOtHours,
   calculateWorkedFromTimes,
   classifyAttendanceFromHours,
+  detectShiftFromCheckInOut,
+  findActiveShiftEntry,
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
   getEffectiveShiftForDate,
   getIstTime24,
   getIstTodayIso,
-  resolveShiftForQrClockIn,
   SHIFT_DEFINITIONS,
 } from '../utils/shiftEngine';
 
@@ -349,6 +351,8 @@ interface AppContextValue {
     date: string,
     patch: {
       status: DayAttendanceStatus;
+      shift?: ShiftCode;
+      targetHours?: number;
       checkIn?: string;
       checkOut?: string;
       workedHours: number;
@@ -1530,6 +1534,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const weekday = new Date(`${entry.date}T00:00:00`).getDay();
         const isWeekOff = nextEmp.weekOffDays.includes(weekday);
 
+        // Preserve & re-detect per-day shift from actual Check-In / Check-Out times instead of forcing profile default
+        const hasTimedEntry = Boolean(entry.checkIn);
+        const dayShift = hasTimedEntry
+          ? detectShiftFromCheckInOut(entry.checkIn, entry.checkOut, nextEmp)
+          : null;
+        const resolvedShift = dayShift?.shift ?? nextEmp.shift;
+        const resolvedTarget = dayShift?.targetHours ?? nextEmp.customWorkHours;
+
         let updatedEntry: DailyAttendanceEntry;
         if (!recalculateOt) {
           updatedEntry = {
@@ -1537,8 +1549,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ownerAdminId,
             ownerEmpKey: nextOwnerEmpKey,
             empCode: nextCode,
-            shift: nextEmp.shift,
-            targetHours: nextEmp.customWorkHours,
+            shift: resolvedShift,
+            targetHours: resolvedTarget,
           };
         } else if (
           entry.source === 'qr' &&
@@ -1546,28 +1558,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           entry.workedHours > 0 &&
           !entry.otManualOverride
         ) {
-          const classified = classifyAttendanceFromHours(entry.workedHours, nextEmp.customWorkHours);
+          const classified = classifyAttendanceFromHours(entry.workedHours, resolvedTarget);
           updatedEntry = {
             ...entry,
             ownerAdminId,
             ownerEmpKey: nextOwnerEmpKey,
             empCode: nextCode,
-            shift: nextEmp.shift,
-            targetHours: nextEmp.customWorkHours,
+            shift: resolvedShift,
+            targetHours: resolvedTarget,
             status: classified.status,
             otHours: classified.otHours,
           };
         } else if (entry.status === 'Present') {
           const nextOt = entry.otManualOverride
             ? entry.otHours
-            : calculateOtHours(entry.workedHours, nextEmp.customWorkHours, isWeekOff);
+            : calculateOtHours(entry.workedHours, resolvedTarget, isWeekOff);
           updatedEntry = {
             ...entry,
             ownerAdminId,
             ownerEmpKey: nextOwnerEmpKey,
             empCode: nextCode,
-            shift: nextEmp.shift,
-            targetHours: nextEmp.customWorkHours,
+            shift: resolvedShift,
+            targetHours: resolvedTarget,
             otHours: nextOt,
           };
         } else {
@@ -1576,8 +1588,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ownerAdminId,
             ownerEmpKey: nextOwnerEmpKey,
             empCode: nextCode,
-            shift: nextEmp.shift,
-            targetHours: nextEmp.customWorkHours,
+            shift: resolvedShift,
+            targetHours: resolvedTarget,
           };
         }
         changedAttendance.push(updatedEntry);
@@ -2011,6 +2023,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       date: string,
       patch: {
         status: DayAttendanceStatus;
+        shift?: ShiftCode;
+        targetHours?: number;
         checkIn?: string;
         checkOut?: string;
         workedHours: number;
@@ -2026,17 +2040,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       if (!emp) return;
 
-      const shift: ShiftCode = emp.shift ?? 'Shift A';
-      const targetHours = emp.customWorkHours ?? SHIFT_DEFINITIONS[shift].defaultHours;
+      const hasTimedWork =
+        patch.status === 'Present' ||
+        patch.status === 'Half Day' ||
+        (patch.status === 'Absent' && (patch.workedHours > 0 || Boolean(patch.checkIn)));
+
+      // Always resolve shift & targetHours dynamically from that day's Check-In / Check-Out inputs
+      const detected =
+        hasTimedWork && patch.checkIn
+          ? detectShiftFromCheckInOut(patch.checkIn, patch.checkOut, emp)
+          : null;
+      const shift: ShiftCode = detected?.shift ?? patch.shift ?? emp.shift ?? 'Shift A';
+      const targetHours =
+        detected?.targetHours ??
+        patch.targetHours ??
+        emp.customWorkHours ??
+        SHIFT_DEFINITIONS[shift].defaultHours;
 
       const idx = attendance.findIndex(
         (a) => a.empCode === empCode && a.date === date && a.ownerAdminId === ownerAdminId
       );
       const recordId = idx >= 0 ? attendance[idx].id : `${ownerAdminId}__${empCode}-${date}`;
-      const hasTimedWork =
-        patch.status === 'Present' ||
-        patch.status === 'Half Day' ||
-        (patch.status === 'Absent' && (patch.workedHours > 0 || Boolean(patch.checkIn)));
 
       const updatedRecord: DailyAttendanceEntry = {
         id: recordId,
@@ -2071,7 +2095,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       addToast({
         title: 'Attendance Saved',
-        description: `Updated ${date} (${patch.status}) in database.`,
+        description: `Updated ${formatShortDate(date)} (${patch.status} · ${shift}) in database.`,
         tone: 'success',
       });
     },
@@ -2279,9 +2303,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const ownerAdminId = emp.ownerAdminId || session.viewedEmployerAdminId || DEMO_ADMIN_ID;
       const ownerEmpKey = emp.ownerEmpKey || makeOwnerEmpKey(ownerAdminId, emp.empCode);
       const todayIso = getIstTodayIso();
-      const current = attendance.find(
-        (a) => a.empCode === emp.empCode && a.date === todayIso && a.ownerAdminId === ownerAdminId
+      const now24 = getIstTime24();
+
+      const empEntries = attendance.filter(
+        (a) => a.empCode === emp.empCode && a.ownerAdminId === ownerAdminId
       );
+      const activeShift = findActiveShiftEntry(empEntries, todayIso, now24);
+      const targetDate = activeShift.targetDate;
+      const current = activeShift.entry;
 
       const hasIn = Boolean(current?.checkIn);
       const hasOut = Boolean(current?.checkOut);
@@ -2293,10 +2322,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? 'Clock Out'
           : 'Clock In');
 
+      const dayRefLabel =
+        targetDate !== todayIso ? `your overnight shift (${formatShortDate(targetDate)})` : 'today';
+
       if (hasIn && hasOut) {
         const inTimeIst = `${formatTime12Ist(current!.checkIn)} IST`;
         const outTimeIst = `${formatTime12Ist(current!.checkOut)} IST`;
-        const msg = `Thank you, ${emp.name}. You have already added both your In Time (${inTimeIst}) and Out Time (${outTimeIst}) for today. Taking you to your In & Out Time summary.`;
+        const msg = `Thank you, ${emp.name}. You have already added both your In Time (${inTimeIst}) and Out Time (${outTimeIst}) for ${dayRefLabel}. Taking you to your In & Out Time summary.`;
         addToast({
           title: 'In & Out Time Already Recorded',
           description: msg,
@@ -2313,7 +2345,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (action === 'Clock In' && hasIn) {
         const inTimeIst = `${formatTime12Ist(current!.checkIn)} IST`;
-        const msg = `Thank you, ${emp.name}. You have already added your In Time (${inTimeIst}) for today. Taking you to your In & Out Time summary.`;
+        const msg = `Thank you, ${emp.name}. You have already added your In Time (${inTimeIst}) for ${dayRefLabel}. Taking you to your In & Out Time summary.`;
         addToast({
           title: 'In Time Already Added',
           description: msg,
@@ -2330,7 +2362,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (action === 'Clock Out' && hasOut) {
         const outTimeIst = `${formatTime12Ist(current!.checkOut)} IST`;
-        const msg = `Thank you, ${emp.name}. You have already added your Out Time (${outTimeIst}) for today. Taking you to your In & Out Time summary.`;
+        const msg = `Thank you, ${emp.name}. You have already added your Out Time (${outTimeIst}) for ${dayRefLabel}. Taking you to your In & Out Time summary.`;
         addToast({
           title: 'Out Time Already Added',
           description: msg,
@@ -2361,7 +2393,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, message: msg };
       }
 
-      const now24 = getIstTime24();
       const time12Ist = `${formatTime12Ist(now24)} IST`;
       const stationLabel = matchedStation?.label || 'Office QR Station';
 
@@ -2372,66 +2403,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let updatedEmpProfile: EmployeeProfile | null = null;
       let appliedShift: ShiftCode = emp.shift;
       let appliedShiftNote = '';
+      let saveDate = targetDate;
 
       if (action === 'Clock In') {
-        const resolved = resolveShiftForQrClockIn(emp, todayIso, now24);
-        appliedShift = resolved.shift;
-
+        saveDate = todayIso;
         const consumesNextShift = Boolean(
           emp.nextShiftOverride && todayIso >= emp.nextShiftOverride.effectiveDate
         );
-        const shiftProfileChanged =
-          resolved.shift !== emp.shift ||
-          resolved.shiftStart !== emp.shiftStart ||
-          resolved.shiftEnd !== emp.shiftEnd ||
-          resolved.customWorkHours !== emp.customWorkHours ||
-          consumesNextShift;
+        const dayDetected = detectShiftFromCheckInOut(now24, undefined, emp);
+        appliedShift = dayDetected.shift;
+        const targetHours = dayDetected.targetHours;
 
-        if (shiftProfileChanged) {
+        if (consumesNextShift) {
           updatedEmpProfile = {
             ...emp,
-            shift: resolved.shift,
-            shiftStart: resolved.shiftStart,
-            shiftEnd: resolved.shiftEnd,
-            customWorkHours: resolved.customWorkHours,
-            nextShiftOverride: consumesNextShift
-              ? undefined
-              : sanitizeNextShiftOverride(emp.nextShiftOverride),
+            nextShiftOverride: undefined,
           };
         }
 
-        appliedShiftNote = resolved.autoFetchedByTime
-          ? ` · Auto-fetched ${resolved.shift}`
-          : resolved.isNextDayOverride
-          ? ` · Scheduled ${resolved.shift}`
-          : '';
+        appliedShiftNote =
+          appliedShift !== emp.shift ? ` · Shift updated from scan time (${appliedShift})` : '';
 
         updatedEntry = {
-          id: current?.id || `${ownerAdminId}__${emp.empCode}-${todayIso}`,
+          id: `${ownerAdminId}__${emp.empCode}-${saveDate}`,
           ownerAdminId,
           ownerEmpKey,
           empCode: emp.empCode,
-          date: todayIso,
+          date: saveDate,
           status: 'Present',
-          shift: resolved.shift,
-          targetHours: resolved.customWorkHours,
+          shift: appliedShift,
+          targetHours,
           checkIn: now24,
           workedHours: 0,
           otHours: 0,
           otManualOverride: false,
           source: 'qr',
-          note: `QR Clock In (${stationLabel} · ${resolved.shift}${appliedShiftNote})`,
+          note: `QR Clock In (${stationLabel} · ${appliedShift}${appliedShiftNote})`,
         };
       } else {
-        const effectiveToday = getEffectiveShiftForDate(emp, todayIso);
-        const activeShift = current?.shift ?? effectiveToday.shift;
-        const activeTargetHours = current?.targetHours ?? effectiveToday.customWorkHours;
-        const checkInTime =
-          current?.checkIn ||
-          (current?.shift ? SHIFT_DEFINITIONS[current.shift].startTime : effectiveToday.shiftStart);
+        const checkInDate = targetDate;
+        saveDate = checkInDate;
+        const checkInTime = current?.checkIn || getEffectiveShiftForDate(emp, checkInDate).shiftStart;
 
-        appliedShift = activeShift;
-        finalWorked = calculateWorkedFromTimes(checkInTime, now24);
+        // Always update shift & targetHours dynamically from actual Check-In and Check-Out times
+        const dayDetected = detectShiftFromCheckInOut(checkInTime, now24, emp);
+        const activeShiftCode = dayDetected.shift;
+        const activeTargetHours = dayDetected.targetHours;
+
+        appliedShift = activeShiftCode;
+        finalWorked = calculateActualElapsedHours(checkInDate, checkInTime, todayIso, now24);
         const classified = classifyAttendanceFromHours(finalWorked, activeTargetHours);
         finalStatus = classified.status;
         finalOt = classified.otHours;
@@ -2445,14 +2465,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? `+${formatHoursLabel(finalOt)} OT`
             : 'Full shift completed';
 
+        const overnightTag =
+          checkInDate !== todayIso ? ` · Overnight shift (${formatShortDate(checkInDate)})` : '';
+
         updatedEntry = {
-          id: current?.id || `${ownerAdminId}__${emp.empCode}-${todayIso}`,
+          id: current?.id || `${ownerAdminId}__${emp.empCode}-${checkInDate}`,
           ownerAdminId,
           ownerEmpKey,
           empCode: emp.empCode,
-          date: todayIso,
+          date: checkInDate,
           status: finalStatus,
-          shift: activeShift,
+          shift: activeShiftCode,
           targetHours: activeTargetHours,
           checkIn: checkInTime,
           checkOut: now24,
@@ -2460,7 +2483,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           otHours: finalOt,
           otManualOverride: false,
           source: 'qr',
-          note: `QR Clock Out (${stationLabel} · ${activeShift} · ${ruleNote})`,
+          note: `QR Clock Out (${stationLabel} · ${activeShiftCode}${overnightTag} · ${ruleNote})`,
         };
       }
 
@@ -2475,7 +2498,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         action,
         time24Ist: now24,
         date: todayIso,
-        stationLabel,
+        stationLabel:
+          saveDate !== todayIso
+            ? `${stationLabel} · Shift Date ${formatShortDate(saveDate)}`
+            : stationLabel,
         workedHours: action === 'Clock Out' ? finalWorked : undefined,
         otHours: action === 'Clock Out' ? finalOt : undefined,
         statusResult: finalStatus,
@@ -2490,7 +2516,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const idx = prev.findIndex(
           (a) =>
             a.empCode === emp.empCode &&
-            a.date === todayIso &&
+            a.date === saveDate &&
             a.ownerAdminId === ownerAdminId
         );
         return idx >= 0
@@ -2513,20 +2539,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         finalStatus === 'Absent'
           ? 'Marked Absent (< 4h worked)'
           : finalStatus === 'Half Day'
-          ? 'Marked Half Day (above 4h, below shift target)'
+          ? `Marked Half Day (above 4h, below ${formatHoursLabel(updatedEntry.targetHours)})`
           : `Marked Present${finalOt > 0 ? ` · OT ${formatHoursLabel(finalOt)}` : ''}`;
+
+      const dateSuffix =
+        saveDate !== todayIso ? ` Saved to ${formatShortDate(saveDate)} (${appliedShift}).` : '';
 
       const successMsg =
         action === 'Clock In'
-          ? `${emp.name} clocked in at ${time12Ist} (${stationLabel}) under ${appliedShift}${appliedShiftNote ? ' (shift auto-fetched)' : ''}.`
-          : `${emp.name} clocked out at ${time12Ist}. Worked ${formatHoursLabel(finalWorked)} — ${statusText}.`;
+          ? `${emp.name} clocked in at ${time12Ist} (${stationLabel}) under ${appliedShift}.`
+          : `${emp.name} clocked out at ${time12Ist}. Worked ${formatHoursLabel(finalWorked)} — ${statusText}.${dateSuffix}`;
 
       addToast({
         title:
           action === 'Clock In'
-            ? updatedEmpProfile
-              ? `Clocked In · ${appliedShift} Fetched`
-              : 'Clocked In (QR Verified)'
+            ? `Clocked In · ${appliedShift}`
             : `Clocked Out · ${finalStatus}`,
         description: successMsg,
         tone: finalStatus === 'Absent' ? 'warning' : 'success',

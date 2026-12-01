@@ -1,4 +1,5 @@
 import type {
+  DailyAttendanceEntry,
   DayAttendanceStatus,
   EmployeeProfile,
   ShiftCode,
@@ -323,6 +324,196 @@ export function resolveShiftForQrClockIn(
     effectiveDate: scheduled.effectiveDate,
     autoFetchedByTime: changedFromAssigned,
     sourceLabel: `Auto-fetched ${detectedCode} (${formatTime12Ist(shiftStart)}–${formatTime12Ist(shiftEnd)} IST)`,
+  };
+}
+
+function padHHMM(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Math.max(0, Math.min(23, Number(hStr) || 0));
+  const m = Math.max(0, Math.min(59, Number(mStr) || 0));
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * Calculates exact elapsed hours between (checkInDateIso, checkInHHMM) and (checkOutDateIso, checkOutHHMM)
+ * in Asia/Kolkata (+05:30), accurately handling overnight shifts and month-end crossings.
+ */
+export function calculateActualElapsedHours(
+  checkInDateIso: string,
+  checkInHHMM?: string,
+  checkOutDateIso?: string,
+  checkOutHHMM?: string
+): number {
+  if (!checkInDateIso || !checkInHHMM || !checkOutHHMM) return 0;
+  if (!checkInHHMM.includes(':') || !checkOutHHMM.includes(':')) return 0;
+
+  const outDate = checkOutDateIso || checkInDateIso;
+  if (outDate === checkInDateIso) {
+    return calculateWorkedFromTimes(checkInHHMM, checkOutHHMM);
+  }
+
+  const inMs = Date.parse(`${checkInDateIso}T${padHHMM(checkInHHMM)}:00+05:30`);
+  const outMs = Date.parse(`${outDate}T${padHHMM(checkOutHHMM)}:00+05:30`);
+  if (Number.isNaN(inMs) || Number.isNaN(outMs) || outMs <= inMs) {
+    return 0;
+  }
+  return Math.round(((outMs - inMs) / 3600000) * 100) / 100;
+}
+
+export interface DetectedDayShift {
+  shift: ShiftCode;
+  shiftStart: string;
+  shiftEnd: string;
+  targetHours: number;
+  timeLabelIst: string;
+}
+
+/**
+ * Always determines a day's shift & target hours dynamically from actual Check-In and Check-Out inputs,
+ * never forcing a stale default profile shift when timed punches are provided.
+ */
+export function detectShiftFromCheckInOut(
+  checkIn?: string,
+  checkOut?: string,
+  employee?: EmployeeProfile
+): DetectedDayShift {
+  if (!checkIn || !checkIn.includes(':')) {
+    const fallbackCode: ShiftCode = employee?.shift ?? 'Shift A';
+    const def = SHIFT_DEFINITIONS[fallbackCode];
+    const start = employee?.shiftStart ?? def.startTime;
+    const end = employee?.shiftEnd ?? def.endTime;
+    return {
+      shift: fallbackCode,
+      shiftStart: start,
+      shiftEnd: end,
+      targetHours: employee?.customWorkHours ?? def.defaultHours,
+      timeLabelIst:
+        fallbackCode === 'Custom'
+          ? `${formatTime12Ist(start)} – ${formatTime12Ist(end)} IST`
+          : def.timeLabelIst,
+    };
+  }
+
+  const inMins = toMinutes24(checkIn);
+  const hasOut = Boolean(checkOut && checkOut.includes(':'));
+  const outMins = hasOut ? toMinutes24(checkOut!) : null;
+  const isOvernight = outMins !== null && outMins <= inMins;
+
+  if (employee?.shift === 'Custom') {
+    const customStartMins = toMinutes24(employee.shiftStart);
+    const customEndMins = toMinutes24(employee.shiftEnd);
+    const startNear = circularMinuteDistance(inMins, customStartMins) <= 90;
+    const endNear = outMins === null || circularMinuteDistance(outMins, customEndMins) <= 120;
+    if (startNear && endNear) {
+      return {
+        shift: 'Custom',
+        shiftStart: employee.shiftStart,
+        shiftEnd: employee.shiftEnd,
+        targetHours: employee.customWorkHours,
+        timeLabelIst: `${formatTime12Ist(employee.shiftStart)} – ${formatTime12Ist(employee.shiftEnd)} IST`,
+      };
+    }
+  }
+
+  let detectedCode: 'Shift A' | 'Shift B' | 'Shift C';
+  if (isOvernight) {
+    if (inMins >= 20 * 60 + 30 || inMins < 4 * 60 + 30) {
+      detectedCode = 'Shift C';
+    } else if (inMins >= 13 * 60) {
+      detectedCode = 'Shift B';
+    } else {
+      detectedCode = 'Shift A';
+    }
+  } else {
+    if (inMins >= 21 * 60 + 30 || inMins < 4 * 60 + 30) {
+      detectedCode = 'Shift C';
+    } else if (inMins >= 13 * 60) {
+      detectedCode = 'Shift B';
+    } else {
+      detectedCode = 'Shift A';
+    }
+  }
+
+  const def = SHIFT_DEFINITIONS[detectedCode];
+  return {
+    shift: detectedCode,
+    shiftStart: def.startTime,
+    shiftEnd: def.endTime,
+    targetHours: def.defaultHours,
+    timeLabelIst: def.timeLabelIst,
+  };
+}
+
+export interface ActiveShiftResolution {
+  entry?: DailyAttendanceEntry;
+  targetDate: string;
+  isOvernightCarryover: boolean;
+  recentlyCompletedOvernight: boolean;
+}
+
+/**
+ * Resolves the active shift record for an employee at (todayIso, now24Ist):
+ * - Checks todayIso first if punches exist today.
+ * - Otherwise checks yesterdayIso for an open overnight check-in (elapsed <= 18h),
+ *   or an overnight shift clocked out within the last 2 hours (to prevent duplicate scans).
+ */
+export function findActiveShiftEntry(
+  entriesForEmp: DailyAttendanceEntry[],
+  todayIso: string,
+  now24Ist: string
+): ActiveShiftResolution {
+  const todayEntry = entriesForEmp.find((a) => a.date === todayIso);
+  if (todayEntry?.checkIn) {
+    return {
+      entry: todayEntry,
+      targetDate: todayIso,
+      isOvernightCarryover: false,
+      recentlyCompletedOvernight: false,
+    };
+  }
+
+  const yesterdayIso = shiftIsoDate(todayIso, -1);
+  const yesterdayEntry = entriesForEmp.find((a) => a.date === yesterdayIso);
+
+  if (yesterdayEntry?.checkIn && !yesterdayEntry.checkOut) {
+    const elapsed = calculateActualElapsedHours(
+      yesterdayIso,
+      yesterdayEntry.checkIn,
+      todayIso,
+      now24Ist
+    );
+    if (elapsed >= 0 && elapsed <= 18) {
+      return {
+        entry: yesterdayEntry,
+        targetDate: yesterdayIso,
+        isOvernightCarryover: true,
+        recentlyCompletedOvernight: false,
+      };
+    }
+  }
+
+  if (yesterdayEntry?.checkIn && yesterdayEntry.checkOut) {
+    const inMins = toMinutes24(yesterdayEntry.checkIn);
+    const outMins = toMinutes24(yesterdayEntry.checkOut);
+    const nowMins = toMinutes24(now24Ist);
+    if (outMins <= inMins) {
+      const minsSinceOut = nowMins - outMins;
+      if (minsSinceOut >= 0 && minsSinceOut <= 120) {
+        return {
+          entry: yesterdayEntry,
+          targetDate: yesterdayIso,
+          isOvernightCarryover: true,
+          recentlyCompletedOvernight: true,
+        };
+      }
+    }
+  }
+
+  return {
+    entry: todayEntry,
+    targetDate: todayIso,
+    isOvernightCarryover: false,
+    recentlyCompletedOvernight: false,
   };
 }
 

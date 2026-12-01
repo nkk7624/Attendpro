@@ -73,7 +73,7 @@ export function buildEmployeeMonthlySummaryRow(
   const normalizedEntries = rawEntries.map((entry) => {
     const weekday = new Date(`${entry.date}T00:00:00`).getDay();
     const isWo = emp.weekOffDays.includes(weekday);
-    const targetHours = emp.customWorkHours;
+    const targetHours = entry.targetHours > 0 ? entry.targetHours : emp.customWorkHours;
 
     if (entry.status === 'Present') {
       presentDays++;
