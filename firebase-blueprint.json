@@ -39,6 +39,49 @@
       },
       "required": ["adminId", "name", "companyName", "passwordSalt", "passwordHash", "createdAt"]
     },
+    "EmployeeAccount": {
+      "title": "EmployeeAccount",
+      "description": "Unique employee credential account (unique empId + unique salted PBKDF2 password hash) saved in Firestore for persistent login.",
+      "type": "object",
+      "properties": {
+        "empId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "empCode": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "ownerAdminId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "employeeDocId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "passwordSalt": { "type": "string", "minLength": 16, "maxLength": 64 },
+        "passwordHash": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "passwordDigest": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 40 }
+      },
+      "required": [
+        "empId",
+        "empCode",
+        "ownerAdminId",
+        "employeeDocId",
+        "name",
+        "passwordSalt",
+        "passwordHash",
+        "passwordDigest",
+        "createdAt"
+      ]
+    },
+    "EmployeePasswordLock": {
+      "title": "EmployeePasswordLock",
+      "description": "Non-reversible SHA-256 password fingerprint lock ensuring every employee password is unique across the database.",
+      "type": "object",
+      "properties": {
+        "digest": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "empId": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 40 }
+      },
+      "required": ["digest", "empId", "createdAt"]
+    },
     "OrganizationSettings": {
       "title": "OrganizationSettings",
       "description": "Company configuration, IST timezone, and default week off schedule scoped per Admin.",
@@ -80,7 +123,9 @@
         "leaveBalances": { "type": "object" },
         "dailyRate": { "type": "number" },
         "otHourlyRate": { "type": "number" },
-        "payrollSharedMonths": { "type": "array" }
+        "payrollSharedMonths": { "type": "array" },
+        "nextShiftOverride": { "type": "object" },
+        "autoShiftOnQr": { "type": "boolean" }
       },
       "required": [
         "id",
@@ -189,6 +234,14 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminAccount" },
       "description": "Stores saved Admin ID and salted password hash credentials."
+    },
+    "/employeeAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/EmployeeAccount" },
+      "description": "Stores unique Employee ID and salted password hash credentials."
+    },
+    "/employeePasswordLocks/{digest}": {
+      "schema": { "$ref": "#/entities/EmployeePasswordLock" },
+      "description": "Enforces globally unique employee passwords via non-reversible SHA-256 digests."
     },
     "/orgSettings/{settingId}": {
       "schema": { "$ref": "#/entities/OrganizationSettings" },

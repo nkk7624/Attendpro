@@ -1,13 +1,22 @@
 import jsQR from 'jsqr';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { formatHoursLabel } from '../../utils/shiftEngine';
+import type { DailyAttendanceEntry } from '../../types/attendpro';
+import {
+  formatHoursLabel,
+  formatTime12Ist,
+  getIstTime24,
+  getIstTodayIso,
+  resolveShiftForQrClockIn,
+} from '../../utils/shiftEngine';
 
 interface QrScannerModalProps {
   open: boolean;
   empCode: string;
   empName: string;
   suggestedAction: 'Clock In' | 'Clock Out';
+  todayEntry?: DailyAttendanceEntry;
+  onRedirectToTodayTimes?: () => void;
   onClose: () => void;
 }
 
@@ -16,32 +25,60 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
   empCode,
   empName,
   suggestedAction,
+  todayEntry,
+  onRedirectToTodayTimes,
   onClose,
 }) => {
-  const { recordQrScan, qrStations, employees } = useApp();
+  const { recordQrScan, qrStations, employees, attendance, addToast } = useApp();
+  const todayIso = getIstTodayIso();
   const empProfile = employees.find((e) => e.empCode.toUpperCase() === empCode.toUpperCase());
+
+  const activeTodayEntry = useMemo(() => {
+    if (todayEntry) return todayEntry;
+    return attendance.find(
+      (a) =>
+        a.empCode.toUpperCase() === empCode.toUpperCase() &&
+        a.date === todayIso &&
+        (!empProfile?.ownerAdminId || a.ownerAdminId === empProfile.ownerAdminId)
+    );
+  }, [attendance, empCode, empProfile?.ownerAdminId, todayEntry, todayIso]);
+
+  const hasIn = Boolean(activeTodayEntry?.checkIn);
+  const hasOut = Boolean(activeTodayEntry?.checkOut);
+  const bothDone = hasIn && hasOut;
+
+  const qrPreviewShift = empProfile
+    ? resolveShiftForQrClockIn(empProfile, todayIso, getIstTime24())
+    : null;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const redirectTimerRef = useRef<number | null>(null);
   const handledScanRef = useRef(false);
 
   const [actionMode, setActionMode] = useState<'Clock In' | 'Clock Out'>(suggestedAction);
-  const [cameraState, setCameraState] = useState<'starting' | 'active' | 'error'>('starting');
+  const [cameraState, setCameraState] = useState<'starting' | 'active' | 'error' | 'locked'>('starting');
   const [cameraError, setCameraError] = useState('');
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [manualCode, setManualCode] = useState(qrStations[0]?.code || '');
-  const [scanResult, setScanResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [scanResult, setScanResult] = useState<{
+    ok: boolean;
+    infoOnly?: boolean;
+    message: string;
+  } | null>(null);
 
-  useEffect(() => {
-    setActionMode(suggestedAction);
-  }, [suggestedAction, open]);
+  const alreadyRecordedForMode =
+    bothDone ||
+    (actionMode === 'Clock In' && hasIn) ||
+    (actionMode === 'Clock Out' && hasOut);
 
-  useEffect(() => {
-    if (qrStations.length > 0 && !qrStations.some((s) => s.code === manualCode)) {
-      setManualCode(qrStations[0].code);
+  const clearRedirectTimer = useCallback(() => {
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
     }
-  }, [manualCode, qrStations]);
+  }, []);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -57,17 +94,49 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
     }
   }, []);
 
+  const triggerRedirectToTimes = useCallback(() => {
+    clearRedirectTimer();
+    stopCamera();
+    onClose();
+    onRedirectToTodayTimes?.();
+  }, [clearRedirectTimer, onClose, onRedirectToTodayTimes, stopCamera]);
+
+  useEffect(() => {
+    if (open) {
+      setActionMode(suggestedAction);
+    }
+  }, [suggestedAction, open]);
+
+  useEffect(() => {
+    if (qrStations.length > 0 && !qrStations.some((s) => s.code === manualCode)) {
+      setManualCode(qrStations[0].code);
+    }
+  }, [manualCode, qrStations]);
+
   const handleDecodedPayload = useCallback(
     (rawPayload: string) => {
       if (handledScanRef.current) return;
       handledScanRef.current = true;
       const res = recordQrScan(empCode, rawPayload, actionMode);
-      setScanResult({ ok: res.ok, message: res.message });
+      setScanResult({
+        ok: res.ok,
+        infoOnly: Boolean(res.alreadyRecorded),
+        message: res.message,
+      });
+
       if (res.ok) {
         stopCamera();
-        window.setTimeout(() => {
+        clearRedirectTimer();
+        redirectTimerRef.current = window.setTimeout(() => {
           onClose();
         }, 1200);
+      } else if (res.alreadyRecorded) {
+        stopCamera();
+        clearRedirectTimer();
+        redirectTimerRef.current = window.setTimeout(() => {
+          onClose();
+          onRedirectToTodayTimes?.();
+        }, 1600);
       } else {
         // Allow retry after invalid QR
         window.setTimeout(() => {
@@ -75,20 +144,68 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
         }, 1200);
       }
     },
-    [actionMode, empCode, onClose, recordQrScan, stopCamera]
+    [actionMode, clearRedirectTimer, empCode, onClose, onRedirectToTodayTimes, recordQrScan, stopCamera]
   );
 
   useEffect(() => {
     if (!open) {
+      clearRedirectTimer();
       stopCamera();
       setScanResult(null);
       handledScanRef.current = false;
       return;
     }
 
+    clearRedirectTimer();
     let cancelled = false;
     handledScanRef.current = false;
     setScanResult(null);
+
+    if (alreadyRecordedForMode) {
+      stopCamera();
+      setCameraState('locked');
+      setCameraError('');
+
+      const inIst = activeTodayEntry?.checkIn
+        ? `${formatTime12Ist(activeTodayEntry.checkIn)} IST`
+        : '';
+      const outIst = activeTodayEntry?.checkOut
+        ? `${formatTime12Ist(activeTodayEntry.checkOut)} IST`
+        : '';
+
+      const respectfulMsg = bothDone
+        ? `Thank you, ${empName}. You have already added your In Time (${inIst}) and Out Time (${outIst}) for today. Redirecting you to your In & Out Time summary.`
+        : actionMode === 'Clock In'
+        ? `Thank you, ${empName}. You have already added your In Time (${inIst}) for today. You can switch to Clock Out when ready, or view your In & Out Time section.`
+        : `Thank you, ${empName}. You have already added your Out Time (${outIst}) for today. Redirecting you to your In & Out Time summary.`;
+
+      setScanResult({
+        ok: false,
+        infoOnly: true,
+        message: respectfulMsg,
+      });
+
+      if (bothDone || (actionMode === 'Clock Out' && hasOut)) {
+        addToast({
+          title: bothDone ? 'In & Out Time Already Recorded' : 'Out Time Already Added',
+          description: respectfulMsg,
+          tone: 'info',
+        });
+        redirectTimerRef.current = window.setTimeout(() => {
+          if (!cancelled) {
+            onClose();
+            onRedirectToTodayTimes?.();
+          }
+        }, 1900);
+      }
+
+      return () => {
+        cancelled = true;
+        clearRedirectTimer();
+        stopCamera();
+      };
+    }
+
     setCameraState('starting');
     setCameraError('');
 
@@ -155,13 +272,36 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
 
     return () => {
       cancelled = true;
+      clearRedirectTimer();
       stopCamera();
     };
-  }, [open, facingMode, handleDecodedPayload, stopCamera]);
+  }, [
+    actionMode,
+    activeTodayEntry?.checkIn,
+    activeTodayEntry?.checkOut,
+    addToast,
+    alreadyRecordedForMode,
+    bothDone,
+    clearRedirectTimer,
+    empName,
+    facingMode,
+    handleDecodedPayload,
+    hasOut,
+    onClose,
+    onRedirectToTodayTimes,
+    open,
+    stopCamera,
+  ]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (alreadyRecordedForMode) {
+      handledScanRef.current = false;
+      handleDecodedPayload(manualCode || 'ALREADY_RECORDED');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -205,6 +345,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
           <button
             type="button"
             onClick={() => {
+              clearRedirectTimer();
               stopCamera();
               onClose();
             }}
@@ -218,39 +359,75 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
         <div className="p-5 flex flex-col gap-4">
           {/* Action Mode Switcher */}
           <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
-            {(['Clock In', 'Clock Out'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setActionMode(mode)}
-                className={`py-2 rounded-md text-xs font-semibold transition-colors ${
-                  actionMode === mode
-                    ? mode === 'Clock In'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-primary text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {mode} (IST)
-              </button>
-            ))}
+            {(['Clock In', 'Clock Out'] as const).map((mode) => {
+              const modeSaved = (mode === 'Clock In' && hasIn) || (mode === 'Clock Out' && hasOut);
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setActionMode(mode)}
+                  className={`py-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                    actionMode === mode
+                      ? mode === 'Clock In'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-primary text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{mode} (IST)</span>
+                  {modeSaved && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        actionMode === mode
+                          ? 'bg-white/20 text-white'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      Saved
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {empProfile && (
-            <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-1">
-              <span>
-                <strong className="text-slate-800">{empProfile.shift}</strong> Target:{' '}
-                <span className="font-mono font-semibold text-slate-800">
-                  {formatHoursLabel(empProfile.customWorkHours)}
+          {empProfile && qrPreviewShift && (
+            <div className="px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span>
+                  {actionMode === 'Clock In' ? (
+                    <>
+                      <strong className="text-indigo-800">{qrPreviewShift.shift}</strong> (
+                      {formatTime12Ist(qrPreviewShift.shiftStart)}–
+                      {formatTime12Ist(qrPreviewShift.shiftEnd)}) · Target:{' '}
+                      <span className="font-mono font-semibold text-slate-900">
+                        {formatHoursLabel(qrPreviewShift.customWorkHours)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <strong className="text-slate-800">{empProfile.shift}</strong> Target:{' '}
+                      <span className="font-mono font-semibold text-slate-800">
+                        {formatHoursLabel(empProfile.customWorkHours)}
+                      </span>
+                    </>
+                  )}
                 </span>
-              </span>
-              <span className="font-mono">
-                &lt;4h: Absent · 4h–Target: Half Day · &ge;Target: Present + OT
-              </span>
+                <span className="font-mono">
+                  &lt;4h: Absent · 4h–Target: Half Day · &ge;Target: Present + OT
+                </span>
+              </div>
+              {actionMode === 'Clock In' && (
+                <div className="text-[11px] text-indigo-700 font-medium">
+                  {qrPreviewShift.autoFetchedByTime
+                    ? `Auto-fetched shift from current IST scan time (${qrPreviewShift.sourceLabel})`
+                    : qrPreviewShift.sourceLabel}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Camera Viewfinder */}
+          {/* Camera Viewfinder or Locked Respectful Notice */}
           <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] flex items-center justify-center border border-slate-200">
             <video
               ref={videoRef}
@@ -276,6 +453,44 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
               </>
             )}
 
+            {cameraState === 'locked' && (
+              <div className="text-center text-slate-100 px-6 max-w-sm flex flex-col items-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                  <span className="material-symbols-outlined text-2xl">event_available</span>
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-white">
+                    {bothDone
+                      ? 'Today’s In & Out Time Already Recorded'
+                      : actionMode === 'Clock In'
+                      ? 'In Time Already Added Today'
+                      : 'Out Time Already Added Today'}
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                    Scanning is paused so your saved attendance is not overwritten.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                  {!bothDone && actionMode === 'Clock In' && !hasOut && (
+                    <button
+                      type="button"
+                      onClick={() => setActionMode('Clock Out')}
+                      className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    >
+                      Switch to Clock Out
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={triggerRedirectToTimes}
+                    className="px-3.5 py-2 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold"
+                  >
+                    View In &amp; Out Time
+                  </button>
+                </div>
+              </div>
+            )}
+
             {cameraState === 'starting' && (
               <div className="text-center text-slate-300 px-6">
                 <span className="material-symbols-outlined text-3xl mb-2">photo_camera</span>
@@ -293,16 +508,29 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
 
           {scanResult && (
             <div
-              className={`p-3 rounded-lg text-xs font-semibold flex items-center gap-2 ${
+              className={`p-3 rounded-lg text-xs font-semibold flex items-start gap-2 ${
                 scanResult.ok
                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : scanResult.infoOnly
+                  ? 'bg-amber-50 text-amber-900 border border-amber-200'
                   : 'bg-rose-50 text-rose-800 border border-rose-200'
               }`}
             >
-              <span className="material-symbols-outlined text-base">
-                {scanResult.ok ? 'check_circle' : 'error'}
+              <span className="material-symbols-outlined text-base shrink-0 mt-0.5">
+                {scanResult.ok ? 'check_circle' : scanResult.infoOnly ? 'info' : 'error'}
               </span>
-              <span>{scanResult.message}</span>
+              <div className="flex-1 flex flex-col gap-1.5">
+                <span>{scanResult.message}</span>
+                {scanResult.infoOnly && (
+                  <button
+                    type="button"
+                    onClick={triggerRedirectToTimes}
+                    className="w-fit text-[11px] font-bold underline text-amber-950 hover:text-amber-800"
+                  >
+                    Go to In &amp; Out Time Section Now
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -321,7 +549,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
               onSubmit={(e) => {
                 e.preventDefault();
                 handledScanRef.current = false;
-                handleDecodedPayload(manualCode);
+                handleDecodedPayload(manualCode || 'ALREADY_RECORDED');
               }}
               className="flex flex-col sm:flex-row gap-2"
             >
@@ -340,7 +568,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                 type="submit"
                 className="h-9 px-4 rounded-lg bg-secondary hover:bg-secondary-container text-white text-xs font-semibold whitespace-nowrap"
               >
-                Verify {actionMode}
+                {alreadyRecordedForMode ? 'View Saved Time' : `Verify ${actionMode}`}
               </button>
             </form>
           </div>
@@ -349,3 +577,4 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
     </div>
   );
 };
+

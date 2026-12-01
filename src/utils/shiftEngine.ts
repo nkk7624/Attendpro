@@ -1,4 +1,9 @@
-import type { DayAttendanceStatus, ShiftCode, ShiftDefinition } from '../types/attendpro';
+import type {
+  DayAttendanceStatus,
+  EmployeeProfile,
+  ShiftCode,
+  ShiftDefinition,
+} from '../types/attendpro';
 
 export const SHIFT_DEFINITIONS: Record<ShiftCode, ShiftDefinition> = {
   'Shift A': {
@@ -169,3 +174,155 @@ export function addMinutesToTime(hhmm: string, deltaMins: number): string {
   const nm = total % 60;
   return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
 }
+
+export function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  const ny = dt.getUTCFullYear();
+  const nm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
+export function getIstTomorrowIso(): string {
+  return shiftIsoDate(getIstTodayIso(), 1);
+}
+
+function toMinutes24(hhmm: string): number {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return 9 * 60;
+  return ((h * 60 + m) % 1440 + 1440) % 1440;
+}
+
+function circularMinuteDistance(aMins: number, bMins: number): number {
+  const diff = Math.abs(aMins - bMins);
+  return Math.min(diff, 1440 - diff);
+}
+
+/**
+ * Automatically maps any IST clock-in time to the matching Shift A / B / C schedule:
+ * - 04:30 to 12:59 IST -> Shift A (06:00 AM - 02:30 PM, 8.5h)
+ * - 13:00 to 21:29 IST -> Shift B (02:30 PM - 11:00 PM, 8.5h)
+ * - 21:30 to 04:29 IST -> Shift C (11:00 PM - 06:00 AM, 7.0h)
+ */
+export function detectShiftFromIstTime(time24Ist: string): 'Shift A' | 'Shift B' | 'Shift C' {
+  const mins = toMinutes24(time24Ist);
+  if (mins >= 4 * 60 + 30 && mins < 13 * 60) {
+    return 'Shift A';
+  }
+  if (mins >= 13 * 60 && mins < 21 * 60 + 30) {
+    return 'Shift B';
+  }
+  return 'Shift C';
+}
+
+export interface ResolvedEmployeeShift {
+  shift: ShiftCode;
+  shiftStart: string;
+  shiftEnd: string;
+  customWorkHours: number;
+  isNextDayOverride: boolean;
+  effectiveDate?: string;
+}
+
+/**
+ * Resolves what shift applies to an employee on a specific YYYY-MM-DD date.
+ * If Admin scheduled a Next-Day Shift (`nextShiftOverride`) whose effectiveDate <= dateIso,
+ * that scheduled shift becomes active on that date.
+ */
+export function getEffectiveShiftForDate(
+  emp: EmployeeProfile,
+  dateIso: string
+): ResolvedEmployeeShift {
+  const ov = emp.nextShiftOverride;
+  if (ov && dateIso >= ov.effectiveDate) {
+    return {
+      shift: ov.shift,
+      shiftStart: ov.shiftStart,
+      shiftEnd: ov.shiftEnd,
+      customWorkHours: ov.customWorkHours,
+      isNextDayOverride: true,
+      effectiveDate: ov.effectiveDate,
+    };
+  }
+  return {
+    shift: emp.shift,
+    shiftStart: emp.shiftStart,
+    shiftEnd: emp.shiftEnd,
+    customWorkHours: emp.customWorkHours,
+    isNextDayOverride: false,
+  };
+}
+
+export interface QrResolvedShift extends ResolvedEmployeeShift {
+  autoFetchedByTime: boolean;
+  sourceLabel: string;
+}
+
+/**
+ * Automatically determines the active shift when an employee scans QR at `scanTime24Ist` on `todayIso`:
+ * 1. If a scheduled next-day shift (`nextShiftOverride`) applies for todayIso (or earlier), activate it.
+ * 2. When `autoShiftOnQr !== false`, match the scan time against IST shift schedules (Shift A/B/C)
+ *    unless the employee has a Custom shift and scanned within ±2h of its start time.
+ */
+export function resolveShiftForQrClockIn(
+  emp: EmployeeProfile,
+  todayIso: string,
+  scanTime24Ist: string
+): QrResolvedShift {
+  const scheduled = getEffectiveShiftForDate(emp, todayIso);
+  const autoEnabled = emp.autoShiftOnQr !== false;
+
+  if (!autoEnabled) {
+    return {
+      ...scheduled,
+      autoFetchedByTime: false,
+      sourceLabel: scheduled.isNextDayOverride
+        ? `Scheduled shift (${formatShortDate(scheduled.effectiveDate || todayIso)})`
+        : `Assigned ${scheduled.shift}`,
+    };
+  }
+
+  // Respect Custom shift when punching in near its scheduled window (±120 mins)
+  if (scheduled.shift === 'Custom') {
+    const scanMins = toMinutes24(scanTime24Ist);
+    const startMins = toMinutes24(scheduled.shiftStart);
+    if (circularMinuteDistance(scanMins, startMins) <= 120) {
+      return {
+        ...scheduled,
+        autoFetchedByTime: false,
+        sourceLabel: scheduled.isNextDayOverride
+          ? `Scheduled Custom Shift`
+          : `Custom Shift`,
+      };
+    }
+  }
+
+  const detectedCode = detectShiftFromIstTime(scanTime24Ist);
+  const def = SHIFT_DEFINITIONS[detectedCode];
+  const changedFromAssigned =
+    detectedCode !== emp.shift || scheduled.isNextDayOverride;
+
+  // If the employee's scheduled shift for today is the same code and has custom target hours, preserve those hours
+  const targetHours =
+    scheduled.shift === detectedCode ? scheduled.customWorkHours : def.defaultHours;
+  const shiftStart =
+    scheduled.shift === detectedCode ? scheduled.shiftStart : def.startTime;
+  const shiftEnd =
+    scheduled.shift === detectedCode ? scheduled.shiftEnd : def.endTime;
+
+  return {
+    shift: detectedCode,
+    shiftStart,
+    shiftEnd,
+    customWorkHours: targetHours,
+    isNextDayOverride: scheduled.isNextDayOverride,
+    effectiveDate: scheduled.effectiveDate,
+    autoFetchedByTime: changedFromAssigned,
+    sourceLabel: `Auto-fetched ${detectedCode} (${formatTime12Ist(shiftStart)}–${formatTime12Ist(shiftEnd)} IST)`,
+  };
+}
+

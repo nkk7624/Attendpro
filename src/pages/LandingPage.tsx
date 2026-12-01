@@ -2,20 +2,27 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { formatHoursLabel, SHIFT_DEFINITIONS } from '../utils/shiftEngine';
 
-type AuthTab = 'admin-login' | 'admin-signup' | 'employee-login';
+type AuthTab = 'admin-login' | 'admin-signup' | 'employee-login' | 'employee-signup';
 
 export const LandingPage: React.FC = () => {
   const {
     createAdminAccount,
     signInWithAdminCredentials,
-    lookupEmployeeById,
+    createEmployeeAccount,
+    signInWithEmployeeCredentials,
+    adminSession,
+    employeeSession,
     rememberedAdminIds,
+    rememberedEmployeeIds,
+    navigate,
+    signOut,
+    signOutEmployee,
     orgSettings,
     dbReady,
   } = useApp();
 
   const authCardRef = useRef<HTMLDivElement | null>(null);
-  const [activeTab, setActiveTab] = useState<AuthTab>('admin-login');
+  const [activeTab, setActiveTab] = useState<AuthTab>('employee-login');
 
   // Admin Login state
   const [loginAdminId, setLoginAdminId] = useState(rememberedAdminIds[0] || '');
@@ -30,10 +37,20 @@ export const LandingPage: React.FC = () => {
   const [signupConfirm, setSignupConfirm] = useState('');
   const [showSignupPw, setShowSignupPw] = useState(false);
 
-  // Employee Login state (no cross-admin chip list)
-  const [empCode, setEmpCode] = useState('');
-  const [employerAdminId, setEmployerAdminId] = useState('');
-  const [showEmployerField, setShowEmployerField] = useState(false);
+  // Employee Login state
+  const [empLoginId, setEmpLoginId] = useState(rememberedEmployeeIds[0] || '');
+  const [empLoginPw, setEmpLoginPw] = useState('');
+  const [showEmpLoginPw, setShowEmpLoginPw] = useState(false);
+  const [needsEmpSignupPrompt, setNeedsEmpSignupPrompt] = useState(false);
+
+  // Employee Sign Up state
+  const [empSignupId, setEmpSignupId] = useState('');
+  const [empSignupName, setEmpSignupName] = useState('');
+  const [empSignupAdminId, setEmpSignupAdminId] = useState('');
+  const [showEmpAdminField, setShowEmpAdminField] = useState(false);
+  const [empSignupPw, setEmpSignupPw] = useState('');
+  const [empSignupConfirm, setEmpSignupConfirm] = useState('');
+  const [showEmpSignupPw, setShowEmpSignupPw] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -44,9 +61,16 @@ export const LandingPage: React.FC = () => {
     }
   }, [loginAdminId, rememberedAdminIds]);
 
+  useEffect(() => {
+    if (!empLoginId && rememberedEmployeeIds.length > 0) {
+      setEmpLoginId(rememberedEmployeeIds[0]);
+    }
+  }, [empLoginId, rememberedEmployeeIds]);
+
   const focusAuthTab = (tab: AuthTab) => {
     setActiveTab(tab);
     setErrorMsg('');
+    setNeedsEmpSignupPrompt(false);
     authCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
@@ -84,12 +108,37 @@ export const LandingPage: React.FC = () => {
   const handleEmployeeLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setNeedsEmpSignupPrompt(false);
     setSubmitting(true);
-    const res = await lookupEmployeeById(empCode, showEmployerField ? employerAdminId : undefined);
+    const res = await signInWithEmployeeCredentials(empLoginId, empLoginPw);
+    setSubmitting(false);
+    if (!res.ok) {
+      if (res.needsSignup) {
+        setNeedsEmpSignupPrompt(true);
+      }
+      setErrorMsg(res.message);
+    }
+  };
+
+  const handleEmployeeSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (empSignupPw !== empSignupConfirm) {
+      setErrorMsg('Passwords do not match. Please enter the same password twice.');
+      return;
+    }
+    setSubmitting(true);
+    const res = await createEmployeeAccount({
+      empId: empSignupId,
+      password: empSignupPw,
+      name: empSignupName,
+      employerAdminId: showEmpAdminField ? empSignupAdminId : undefined,
+      autoSignIn: true,
+    });
     setSubmitting(false);
     if (!res.ok) {
       if (res.ambiguous) {
-        setShowEmployerField(true);
+        setShowEmpAdminField(true);
       }
       setErrorMsg(res.message);
     }
@@ -124,7 +173,7 @@ export const LandingPage: React.FC = () => {
               onClick={() => focusAuthTab('employee-login')}
               className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
             >
-              Employee ID Login
+              Employee Login
             </button>
           </nav>
 
@@ -159,7 +208,7 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-                Each Admin creates a private saved ID and password to manage only the employees they add—custom daily work hours, Shift A/B/C schedules, overtime, leave approvals, and PDF/Excel reports. Employees log in with their Employee ID to view their own attendance calendar and scan their employer&apos;s QR codes.
+                Each Admin creates a private saved ID and password to manage only the employees they add—custom daily work hours, Shift A/B/C schedules, next-day shifts, overtime, payroll, and PDF/Excel reports. Employees register a unique Employee ID and password (saved in the database and remembered in their browser) to view their dashboard and scan QR codes.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -175,7 +224,7 @@ export const LandingPage: React.FC = () => {
                   onClick={() => focusAuthTab('employee-login')}
                   className="px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-sm font-semibold transition-colors whitespace-nowrap"
                 >
-                  Employee ID Login
+                  Employee Login / Sign Up
                 </button>
               </div>
             </div>
@@ -210,24 +259,104 @@ export const LandingPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display font-bold text-lg text-slate-900">
-                      Sign In or Create Admin Account
+                      Sign In or Create Account
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {dbReady
-                        ? 'Connected to cloud database · Admin IDs stay saved permanently'
+                        ? 'Connected to cloud database · Unique IDs & passwords stay saved in browser'
                         : 'Connecting to cloud database...'}
                     </p>
                   </div>
                 </div>
 
-                {/* 3 Segmented Portal Tabs */}
-                <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg">
+                {/* Saved Browser Session Quick Continue */}
+                {employeeSession && (
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-emerald-900">
+                        Saved Employee Session in Browser
+                      </div>
+                      <div className="text-xs text-emerald-800 mt-0.5">
+                        Signed in as <strong>{employeeSession.name}</strong> (
+                        <span className="font-mono font-semibold">{employeeSession.empCode}</span>)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate('employee-portal')}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                      >
+                        Open Dashboard
+                      </button>
+                      <button
+                        type="button"
+                        onClick={signOutEmployee}
+                        className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-xs font-semibold text-emerald-800"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {adminSession && (
+                  <div className="rounded-xl bg-blue-50 border border-blue-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900">
+                        Saved Admin Session in Browser
+                      </div>
+                      <div className="text-xs text-slate-700 mt-0.5">
+                        Signed in as <strong>{adminSession.name}</strong> (
+                        <span className="font-mono font-semibold">{adminSession.adminId}</span>)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate('admin-dashboard')}
+                        className="px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary-container text-white text-xs font-semibold whitespace-nowrap"
+                      >
+                        Open Admin Panel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={signOut}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4 Segmented Portal Tabs */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg">
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveTab('admin-login');
-                      setErrorMsg('');
-                    }}
+                    onClick={() => focusAuthTab('employee-login')}
+                    className={`py-2 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                      activeTab === 'employee-login'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Employee Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => focusAuthTab('employee-signup')}
+                    className={`py-2 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                      activeTab === 'employee-signup'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Employee Sign Up
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => focusAuthTab('admin-login')}
                     className={`py-2 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                       activeTab === 'admin-login'
                         ? 'bg-white text-slate-900 shadow-xs'
@@ -238,10 +367,7 @@ export const LandingPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveTab('admin-signup');
-                      setErrorMsg('');
-                    }}
+                    onClick={() => focusAuthTab('admin-signup')}
                     className={`py-2 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                       activeTab === 'admin-signup'
                         ? 'bg-white text-slate-900 shadow-xs'
@@ -249,20 +375,6 @@ export const LandingPage: React.FC = () => {
                     }`}
                   >
                     Create Admin ID
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('employee-login');
-                      setErrorMsg('');
-                    }}
-                    className={`py-2 px-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
-                      activeTab === 'employee-login'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Employee ID
                   </button>
                 </div>
 
@@ -461,37 +573,189 @@ export const LandingPage: React.FC = () => {
                   </form>
                 )}
 
-                {/* Tab 3: Employee ID Only Login */}
+                {/* Tab 3: Employee Login (Unique ID + Password) */}
                 {activeTab === 'employee-login' && (
                   <form onSubmit={handleEmployeeLogin} className="flex flex-col gap-4 pt-1">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Employee ID (Given by your Employer Admin)
+                        Employee ID
                       </label>
                       <input
                         type="text"
                         required
-                        value={empCode}
-                        onChange={(e) => setEmpCode(e.target.value)}
+                        value={empLoginId}
+                        onChange={(e) => setEmpLoginId(e.target.value)}
                         placeholder="Enter your Employee ID (e.g. EMP-101)"
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
                       />
+                      {rememberedEmployeeIds.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                          <span className="text-[11px] text-slate-500">Saved on this browser:</span>
+                          {rememberedEmployeeIds.map((code) => (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => setEmpLoginId(code)}
+                              className={`px-2 py-0.5 rounded border text-[11px] font-mono ${
+                                empLoginId.trim().toUpperCase() === code
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              {code}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Employee Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showEmpLoginPw ? 'text' : 'password'}
+                          required
+                          value={empLoginPw}
+                          onChange={(e) => setEmpLoginPw(e.target.value)}
+                          placeholder="Enter your unique employee password"
+                          className="w-full h-10 pl-3 pr-16 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowEmpLoginPw((v) => !v)}
+                          className="absolute right-2.5 top-2 text-xs font-semibold text-slate-500 hover:text-slate-800 px-1.5 py-0.5"
+                        >
+                          {showEmpLoginPw ? 'Hide' : 'Show'}
+                        </button>
+                      </div>
                       <p className="text-[11px] text-slate-500 mt-1.5">
-                        View only your own tracked attendance, shifts, work hours &amp; OT, and scan your Admin&apos;s QR code for In &amp; Out time.
+                        Your login stays saved in this browser so you won&apos;t need to sign in again.
                       </p>
                     </div>
 
-                    {showEmployerField ? (
+                    {errorMsg && (
+                      <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-lg flex flex-col gap-2">
+                        <span>{errorMsg}</span>
+                        {needsEmpSignupPrompt && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmpSignupId(empLoginId);
+                              focusAuthTab('employee-signup');
+                            }}
+                            className="w-fit px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                          >
+                            Sign Up {empLoginId.trim().toUpperCase() || 'Employee ID'} Now
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+                    >
+                      {submitting ? 'Signing In...' : 'Sign In & Save in Browser'}
+                    </button>
+
+                    <div className="text-xs text-slate-500 flex items-center justify-between pt-1">
+                      <span>New employee?</span>
+                      <button
+                        type="button"
+                        onClick={() => focusAuthTab('employee-signup')}
+                        className="font-semibold text-emerald-700 hover:underline"
+                      >
+                        Sign Up with Unique ID &amp; Password
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* Tab 4: Employee Sign Up (Unique ID + Unique Password) */}
+                {activeTab === 'employee-signup' && (
+                  <form onSubmit={handleEmployeeSignup} className="flex flex-col gap-3.5 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Unique Employee ID *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={empSignupId}
+                          onChange={(e) => setEmpSignupId(e.target.value)}
+                          placeholder="e.g. EMP-107"
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Full Name
+                        </label>
+                        <input
+                          type="text"
+                          value={empSignupName}
+                          onChange={(e) => setEmpSignupName(e.target.value)}
+                          placeholder="Required if ID is new"
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Unique Password (6+ chars) *
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showEmpSignupPw ? 'text' : 'password'}
+                            required
+                            minLength={6}
+                            value={empSignupPw}
+                            onChange={(e) => setEmpSignupPw(e.target.value)}
+                            placeholder="Minimum 6 characters"
+                            className="w-full h-10 pl-3 pr-14 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowEmpSignupPw((v) => !v)}
+                            className="absolute right-2 top-2 text-xs font-semibold text-slate-500 hover:text-slate-800 px-1"
+                          >
+                            {showEmpSignupPw ? 'Hide' : 'Show'}
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Confirm Password *
+                        </label>
+                        <input
+                          type={showEmpSignupPw ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={empSignupConfirm}
+                          onChange={(e) => setEmpSignupConfirm(e.target.value)}
+                          placeholder="Re-enter password"
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                        />
+                      </div>
+                    </div>
+
+                    {showEmpAdminField ? (
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-xs font-semibold text-slate-700">
-                            Employer Admin ID
+                            Employer Admin ID (Optional)
                           </label>
                           <button
                             type="button"
                             onClick={() => {
-                              setShowEmployerField(false);
-                              setEmployerAdminId('');
+                              setShowEmpAdminField(false);
+                              setEmpSignupAdminId('');
                             }}
                             className="text-[11px] text-slate-500 hover:text-slate-800"
                           >
@@ -500,8 +764,8 @@ export const LandingPage: React.FC = () => {
                         </div>
                         <input
                           type="text"
-                          value={employerAdminId}
-                          onChange={(e) => setEmployerAdminId(e.target.value)}
+                          value={empSignupAdminId}
+                          onChange={(e) => setEmpSignupAdminId(e.target.value)}
                           placeholder="Enter Admin ID (e.g. admin-01)"
                           className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
                         />
@@ -509,12 +773,16 @@ export const LandingPage: React.FC = () => {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setShowEmployerField(true)}
+                        onClick={() => setShowEmpAdminField(true)}
                         className="text-[11px] font-medium text-secondary hover:underline w-fit text-left"
                       >
-                        Optional: Specify Employer Admin ID
+                        Optional: Link to a specific Employer Admin ID
                       </button>
                     )}
+
+                    <p className="text-[11px] text-slate-500">
+                      Every Employee ID and Password must be unique in the database. Your credentials are saved permanently and remembered in this browser.
+                    </p>
 
                     {errorMsg && (
                       <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-lg">
@@ -527,7 +795,7 @@ export const LandingPage: React.FC = () => {
                       disabled={submitting}
                       className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors"
                     >
-                      {submitting ? 'Finding Profile...' : 'Open Employee Dashboard'}
+                      {submitting ? 'Saving Credentials...' : 'Sign Up & Open Employee Dashboard'}
                     </button>
                   </form>
                 )}
@@ -688,10 +956,10 @@ export const LandingPage: React.FC = () => {
             <div className="border border-slate-200 rounded-xl p-5 flex flex-col gap-2 bg-slate-50/60">
               <div className="font-mono text-xs font-bold text-secondary">Step 03</div>
               <h3 className="font-display font-bold text-base text-slate-900">
-                Employee Login &amp; QR Scan
+                Employee Sign Up &amp; QR Scan
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Employees select <strong>Employee ID</strong>, enter only their ID, and tap <em>Scan QR to Clock In / Clock Out</em> using their camera to log real-time IST punches.
+                Employees register once with a unique Employee ID and unique password (kept saved in their browser so they never need to log in again) and tap <em>Scan QR to Clock In / Clock Out</em>.
               </p>
             </div>
 
@@ -724,7 +992,10 @@ export const LandingPage: React.FC = () => {
               Create Admin ID
             </button>
             <button type="button" onClick={() => focusAuthTab('employee-login')} className="hover:text-slate-900">
-              Employee ID Login
+              Employee Login
+            </button>
+            <button type="button" onClick={() => focusAuthTab('employee-signup')} className="hover:text-slate-900">
+              Employee Sign Up
             </button>
           </div>
         </div>

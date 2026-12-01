@@ -27,6 +27,27 @@ export interface AdminAccount {
   createdAt: string;
 }
 
+export interface EmployeeSession {
+  empId: string;
+  empCode: string;
+  name: string;
+  ownerAdminId: string;
+  employeeDocId: string;
+  signedInAt: string;
+}
+
+export interface EmployeeAccount {
+  empId: string;
+  empCode: string;
+  ownerAdminId: string;
+  employeeDocId: string;
+  name: string;
+  passwordSalt: string;
+  passwordHash: string;
+  passwordDigest: string;
+  createdAt: string;
+}
+
 export type ShiftCode = 'Shift A' | 'Shift B' | 'Shift C' | 'Custom';
 
 export type DayAttendanceStatus = 'Present' | 'Half Day' | 'Absent' | 'Week Off' | 'Leave';
@@ -39,6 +60,16 @@ export interface ShiftDefinition {
   endTime: string;   // 24h HH:MM
   defaultHours: number;
   overnight: boolean;
+}
+
+export interface NextShiftOverride {
+  effectiveDate: string; // YYYY-MM-DD (e.g. tomorrow IST)
+  shift: ShiftCode;
+  shiftStart: string; // HH:MM 24h IST
+  shiftEnd: string;   // HH:MM 24h IST
+  customWorkHours: number;
+  note?: string;
+  updatedAt?: string;
 }
 
 export interface EmployeeProfile {
@@ -69,6 +100,8 @@ export interface EmployeeProfile {
   dailyRate?: number;        // Per-day pay rate in INR
   otHourlyRate?: number;     // Overtime pay rate per hour in INR
   payrollSharedMonths?: string[]; // YYYY-MM months shared with the employee
+  nextShiftOverride?: NextShiftOverride; // Scheduled shift change for next day / upcoming date
+  autoShiftOnQr?: boolean;   // Auto-fetch shift based on QR Clock-In IST time (defaults true)
 }
 
 export interface DailyAttendanceEntry {

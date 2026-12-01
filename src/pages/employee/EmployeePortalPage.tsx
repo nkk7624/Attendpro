@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../../components/common/Avatar';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { EmployeeCalendarGrid } from '../../components/common/EmployeeCalendarGrid';
@@ -14,6 +14,7 @@ import {
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
+  getEffectiveShiftForDate,
   getIstNowString,
   getIstTodayIso,
   getMonthLabel,
@@ -26,7 +27,11 @@ export const EmployeePortalPage: React.FC = () => {
     employees,
     viewedEmployeeId,
     viewedEmployeeCode,
-    lookupEmployeeById,
+    employeeSession,
+    rememberedEmployeeIds,
+    signInWithEmployeeCredentials,
+    createEmployeeAccount,
+    signOutEmployee,
     getTrackedEntriesForEmployee,
     getMonthEntriesForEmployee,
     orgSettings,
@@ -35,21 +40,51 @@ export const EmployeePortalPage: React.FC = () => {
     adminSession,
     addToast,
     navigate,
-    signOut,
   } = useApp();
 
-  const [idInput, setIdInput] = useState(viewedEmployeeCode || '');
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [idInput, setIdInput] = useState(viewedEmployeeCode || rememberedEmployeeIds[0] || '');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPwInput, setConfirmPwInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
   const [employerInput, setEmployerInput] = useState('');
   const [showEmployerInput, setShowEmployerInput] = useState(false);
-  const [lookingUp, setLookingUp] = useState(false);
-  const [lookupError, setLookupError] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [needsSignupBtn, setNeedsSignupBtn] = useState(false);
   const [activeTab, setActiveTab] = useState<'attendance' | 'leave' | 'payroll'>('attendance');
   const [yearMonth, setYearMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
   const [selectedPayMonth, setSelectedPayMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
   const [istClock, setIstClock] = useState(() => getIstNowString());
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [highlightTodayTimes, setHighlightTodayTimes] = useState(false);
+  const todayTimesRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
 
   const todayIso = useMemo(() => getIstTodayIso(), []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleRedirectToTodayTimes = useCallback(() => {
+    setActiveTab('attendance');
+    setHighlightTodayTimes(true);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    window.setTimeout(() => {
+      todayTimesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightTodayTimes(false);
+    }, 3500);
+  }, []);
 
   useEffect(() => {
     setIdInput(viewedEmployeeCode || '');
@@ -76,6 +111,11 @@ export const EmployeePortalPage: React.FC = () => {
     const entries = getTrackedEntriesForEmployee(employee.empCode, todayIso.slice(0, 7));
     return entries.find((e) => e.date === todayIso);
   }, [employee, getTrackedEntriesForEmployee, todayIso]);
+
+  const todayShift = useMemo(
+    () => (employee ? getEffectiveShiftForDate(employee, todayIso) : null),
+    [employee, todayIso]
+  );
 
   const myLeaves = useMemo(() => {
     if (!employee) return [];
@@ -115,15 +155,40 @@ export const EmployeePortalPage: React.FC = () => {
       ? 'Clock Out'
       : 'Clock In';
 
-  const handleLookup = async (e: React.FormEvent) => {
+  const bothPunchesDone = Boolean(todayEntry?.checkIn && todayEntry?.checkOut);
+
+  const handleEmployeeAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLookupError('');
-    setLookingUp(true);
-    const res = await lookupEmployeeById(idInput, showEmployerInput ? employerInput : undefined);
-    setLookingUp(false);
+    setAuthError('');
+    setNeedsSignupBtn(false);
+
+    if (authMode === 'signup') {
+      if (passwordInput !== confirmPwInput) {
+        setAuthError('Passwords do not match. Please enter the same password twice.');
+        return;
+      }
+      setAuthSubmitting(true);
+      const res = await createEmployeeAccount({
+        empId: idInput,
+        password: passwordInput,
+        name: nameInput,
+        employerAdminId: showEmployerInput ? employerInput : undefined,
+        autoSignIn: true,
+      });
+      setAuthSubmitting(false);
+      if (!res.ok) {
+        if (res.ambiguous) setShowEmployerInput(true);
+        setAuthError(res.message);
+      }
+      return;
+    }
+
+    setAuthSubmitting(true);
+    const res = await signInWithEmployeeCredentials(idInput, passwordInput);
+    setAuthSubmitting(false);
     if (!res.ok) {
-      if (res.ambiguous) setShowEmployerInput(true);
-      setLookupError(res.message);
+      if (res.needsSignup) setNeedsSignupBtn(true);
+      setAuthError(res.message);
     }
   };
 
@@ -145,13 +210,28 @@ export const EmployeePortalPage: React.FC = () => {
             <span className="material-symbols-outlined text-base text-secondary">schedule</span>
             <span>{istClock}</span>
           </div>
+          {employeeSession && (
+            <span className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+              <span className="material-symbols-outlined text-xs">verified_user</span>
+              <span>Saved in Browser ({employeeSession.empCode})</span>
+            </span>
+          )}
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => navigate('landing')}
             className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap"
           >
-            Home / Sign Out
+            Home
           </button>
+          {employeeSession && (
+            <button
+              type="button"
+              onClick={signOutEmployee}
+              className="px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 whitespace-nowrap"
+            >
+              Sign Out
+            </button>
+          )}
           <button
             type="button"
             onClick={() => navigate(adminSession ? 'admin-dashboard' : 'landing')}
@@ -163,63 +243,181 @@ export const EmployeePortalPage: React.FC = () => {
       </header>
 
       <main className="flex-1 w-full max-w-[1320px] mx-auto p-4 lg:p-6 flex flex-col gap-5">
-        {/* Employee ID Login / Switcher Card */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display font-bold text-lg text-slate-900">
-              Employee ID Login &amp; Attendance Dashboard
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Sign in with your Employee ID to view your attendance calendar, shifts, work hours, OT, and scan Admin QR codes for In/Out time.
-            </p>
-          </div>
+        {!employeeSession && (
+          <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 max-w-2xl mx-auto w-full">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="font-display font-bold text-lg text-slate-900">
+                  Employee Login &amp; Sign Up
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Sign in with your unique Employee ID and Password, or sign up once. Your session stays saved in this browser.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setAuthError('');
+                    setNeedsSignupBtn(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                    authMode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('signup');
+                    setAuthError('');
+                    setNeedsSignupBtn(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                    authMode === 'signup' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  Sign Up
+                </button>
+              </div>
+            </div>
 
-          <div className="flex flex-col gap-2">
-            <form onSubmit={handleLookup} className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                required
-                value={idInput}
-                onChange={(e) => setIdInput(e.target.value)}
-                placeholder="Enter Employee ID (e.g. EMP-101)"
-                className="h-10 w-52 sm:w-60 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
-              />
-              {showEmployerInput && (
-                <input
-                  type="text"
-                  value={employerInput}
-                  onChange={(e) => setEmployerInput(e.target.value)}
-                  placeholder="Employer Admin ID"
-                  className="h-10 w-44 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
-                />
+            <form onSubmit={handleEmployeeAuth} className="flex flex-col gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Unique Employee ID *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={idInput}
+                    onChange={(e) => setIdInput(e.target.value)}
+                    placeholder="e.g. EMP-101"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                  />
+                </div>
+                {authMode === 'signup' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      placeholder="Required if Employee ID is new"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Unique Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPw ? 'text' : 'password'}
+                      required
+                      minLength={authMode === 'signup' ? 6 : 1}
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder={authMode === 'signup' ? 'Minimum 6 unique characters' : 'Enter your password'}
+                      className="w-full h-10 pl-3 pr-14 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw((v) => !v)}
+                      className="absolute right-2 top-2 text-xs font-semibold text-slate-500 hover:text-slate-800 px-1"
+                    >
+                      {showPw ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
+
+                {authMode === 'signup' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Confirm Password *
+                    </label>
+                    <input
+                      type={showPw ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={confirmPwInput}
+                      onChange={(e) => setConfirmPwInput(e.target.value)}
+                      placeholder="Re-enter password"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {authMode === 'signup' && showEmployerInput && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Employer Admin ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={employerInput}
+                    onChange={(e) => setEmployerInput(e.target.value)}
+                    placeholder="Enter Admin ID (e.g. admin-01)"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                  />
+                </div>
               )}
+
+              {authMode === 'signup' && (
+                <button
+                  type="button"
+                  onClick={() => setShowEmployerInput((v) => !v)}
+                  className="text-[11px] text-secondary hover:underline font-medium w-fit"
+                >
+                  {showEmployerInput ? 'Hide Employer Admin ID' : 'Optional: Specify Employer Admin ID'}
+                </button>
+              )}
+
+              {authError && (
+                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg flex flex-col gap-2">
+                  <span>{authError}</span>
+                  {needsSignupBtn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('signup');
+                        setAuthError('');
+                        setNeedsSignupBtn(false);
+                      }}
+                      className="w-fit px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
+                    >
+                      Sign Up {idInput.trim().toUpperCase()} Now
+                    </button>
+                  )}
+                </div>
+              )}
+
               <button
                 type="submit"
-                disabled={lookingUp}
-                className="h-10 px-4 rounded-lg bg-secondary hover:bg-secondary-container disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap"
+                disabled={authSubmitting}
+                className="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold w-full sm:w-fit"
               >
-                {lookingUp ? 'Loading...' : 'Open Dashboard'}
+                {authSubmitting
+                  ? 'Please wait...'
+                  : authMode === 'signup'
+                  ? 'Save Credentials & Open Dashboard'
+                  : 'Sign In & Remember Browser'}
               </button>
             </form>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-              <span>Enter the Employee ID given by your Employer Admin.</span>
-              <button
-                type="button"
-                onClick={() => setShowEmployerInput((v) => !v)}
-                className="text-secondary hover:underline font-medium"
-              >
-                {showEmployerInput ? 'Hide Employer Admin ID' : 'Specify Employer Admin ID'}
-              </button>
-            </div>
-            {lookupError && (
-              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
-                {lookupError}
-              </div>
-            )}
           </div>
-        </div>
+        )}
 
-        {employee ? (
+        {employeeSession && employee ? (
           <>
             {/* Employee Profile Summary */}
             <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -244,32 +442,100 @@ export const EmployeePortalPage: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 md:pl-6 shrink-0 text-xs">
                 <div>
-                  <div className="text-slate-500">Assigned Shift (IST)</div>
-                  <div className="font-semibold text-slate-900 mt-0.5">{employee.shift}</div>
+                  <div className="text-slate-500">
+                    {todayShift?.isNextDayOverride ? "Today's Scheduled Shift" : 'Assigned Shift (IST)'}
+                  </div>
+                  <div className="font-semibold text-slate-900 mt-0.5">
+                    {todayShift?.shift ?? employee.shift}
+                  </div>
                   <div className="font-mono text-slate-600 tabular-nums">
-                    {formatTime12Ist(employee.shiftStart)} – {formatTime12Ist(employee.shiftEnd)}
+                    {formatTime12Ist(todayShift?.shiftStart ?? employee.shiftStart)} –{' '}
+                    {formatTime12Ist(todayShift?.shiftEnd ?? employee.shiftEnd)}
                   </div>
                 </div>
                 <div>
                   <div className="text-slate-500">Daily Work Hours</div>
                   <div className="font-mono font-bold text-secondary mt-0.5 tabular-nums">
-                    {formatHoursLabel(employee.customWorkHours)} / day
+                    {formatHoursLabel(todayShift?.customWorkHours ?? employee.customWorkHours)} / day
                   </div>
-                  <div className="text-slate-500">{SHIFT_DEFINITIONS[employee.shift].name}</div>
+                  <div className="text-slate-500">
+                    {SHIFT_DEFINITIONS[todayShift?.shift ?? employee.shift].name}
+                  </div>
                 </div>
                 <div>
-                  <div className="text-slate-500">Week Off</div>
+                  <div className="text-slate-500">Week Off &amp; QR Mode</div>
                   <div className="font-semibold text-slate-900 mt-0.5">
                     {employee.weekOffDays.map((d) => WEEKDAY_NAMES[d]).join(', ')}
                   </div>
-                  <div className="text-slate-500">QR check-in enabled</div>
+                  <div className={employee.autoShiftOnQr !== false ? 'text-emerald-700 font-medium' : 'text-slate-500'}>
+                    {employee.autoShiftOnQr !== false ? 'Auto-fetch shift on QR scan' : 'Fixed shift on QR scan'}
+                  </div>
                 </div>
               </div>
             </div>
 
+            {/* Upcoming / Next-Day Shift Scheduled by Admin */}
+            {employee.nextShiftOverride && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-lg">event_upcoming</span>
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wide text-indigo-800">
+                        {todayIso >= employee.nextShiftOverride.effectiveDate
+                          ? 'Active Shift Change'
+                          : 'Next-Day Shift Scheduled by Admin'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-white border border-indigo-200 text-[11px] font-mono font-semibold text-indigo-900">
+                        Effective {formatShortDate(employee.nextShiftOverride.effectiveDate)}
+                      </span>
+                    </div>
+                    <div className="text-sm font-semibold text-slate-900 mt-1">
+                      {employee.nextShiftOverride.shift} ·{' '}
+                      <span className="font-mono">
+                        {formatTime12Ist(employee.nextShiftOverride.shiftStart)} –{' '}
+                        {formatTime12Ist(employee.nextShiftOverride.shiftEnd)} IST
+                      </span>{' '}
+                      · Target{' '}
+                      <span className="font-mono text-indigo-800">
+                        {formatHoursLabel(employee.nextShiftOverride.customWorkHours)}
+                      </span>
+                    </div>
+                    {employee.nextShiftOverride.note && (
+                      <p className="text-xs text-indigo-800 mt-0.5">
+                        Note: {employee.nextShiftOverride.note}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="text-xs text-indigo-700 font-medium shrink-0">
+                  Will auto-apply when you clock in
+                </div>
+              </div>
+            )}
+
             {/* Today's QR Clock In / Clock Out Card */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div
+              ref={todayTimesRef}
+              className={`bg-white border rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 transition-all duration-300 ${
+                highlightTodayTimes
+                  ? 'border-emerald-500 ring-2 ring-emerald-500/40 bg-emerald-50/30 shadow-md'
+                  : 'border-slate-200'
+              }`}
+            >
               <div className="flex flex-col gap-3">
+                {highlightTodayTimes && (
+                  <div className="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-base text-emerald-700">
+                      event_available
+                    </span>
+                    <span>
+                      Your today&apos;s recorded In Time and Out Time are displayed below. No duplicate scan was saved.
+                    </span>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display font-bold text-base text-slate-900">
                     Today&apos;s QR Check-In ({formatShortDate(todayIso)})
@@ -330,14 +596,22 @@ export const EmployeePortalPage: React.FC = () => {
                   type="button"
                   onClick={() => setScannerOpen(true)}
                   className={`px-5 py-3 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-                    suggestedAction === 'Clock In'
+                    bothPunchesDone
+                      ? 'bg-slate-700 hover:bg-slate-800'
+                      : suggestedAction === 'Clock In'
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : 'bg-primary hover:bg-primary-container'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-xl">qr_code_scanner</span>
+                  <span className="material-symbols-outlined text-xl">
+                    {bothPunchesDone ? 'event_available' : 'qr_code_scanner'}
+                  </span>
                   <span>
-                    {suggestedAction === 'Clock In' ? 'Scan QR to Clock In' : 'Scan QR to Clock Out'}
+                    {bothPunchesDone
+                      ? "Today's In & Out Recorded"
+                      : suggestedAction === 'Clock In'
+                      ? 'Scan QR to Clock In'
+                      : 'Scan QR to Clock Out'}
                   </span>
                 </button>
               </div>
@@ -671,11 +945,11 @@ export const EmployeePortalPage: React.FC = () => {
               </div>
             )}
           </>
-        ) : (
+        ) : employeeSession ? (
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
-            Enter a valid Employee ID above to view attendance, work hours, and leave details.
+            Loading your Employee Dashboard ({employeeSession.empCode})...
           </div>
-        )}
+        ) : null}
       </main>
 
       {employee && (
@@ -684,6 +958,8 @@ export const EmployeePortalPage: React.FC = () => {
           empCode={employee.empCode}
           empName={employee.name}
           suggestedAction={suggestedAction}
+          todayEntry={todayEntry}
+          onRedirectToTodayTimes={handleRedirectToTodayTimes}
           onClose={() => setScannerOpen(false)}
         />
       )}

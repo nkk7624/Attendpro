@@ -8,12 +8,19 @@ import {
   exportSingleEmployeeExcel,
   exportSingleEmployeePdf,
 } from '../../utils/reportExport';
-import { formatHoursLabel, formatTime12Ist, getIstTodayIso, getMonthLabel, WEEKDAY_NAMES } from '../../utils/shiftEngine';
+import {
+  formatHoursLabel,
+  formatShortDate,
+  formatTime12Ist,
+  getIstTodayIso,
+  getMonthLabel,
+  WEEKDAY_NAMES,
+} from '../../utils/shiftEngine';
 
 export const AdminCalendarPage: React.FC<{
   initialEmpCode?: string;
 }> = ({ initialEmpCode }) => {
-  const { employees, getMonthEntriesForEmployee, orgSettings, addToast } = useApp();
+  const { employees, getMonthEntriesForEmployee, orgSettings, addToast, adminSession } = useApp();
   const [selectedCode, setSelectedCode] = useState<string>(
     initialEmpCode || employees[0]?.empCode || ''
   );
@@ -27,6 +34,8 @@ export const AdminCalendarPage: React.FC<{
       setSelectedCode(employees[0].empCode);
     }
   }, [employees, initialEmpCode, selectedCode]);
+
+  if (!adminSession) return null;
 
   const selectedEmployee =
     employees.find((e) => e.empCode === selectedCode) ?? employees[0];
@@ -58,6 +67,11 @@ export const AdminCalendarPage: React.FC<{
               <span className="text-xs font-mono font-semibold text-secondary">
                 {selectedEmployee.empCode}
               </span>
+              {selectedEmployee.autoShiftOnQr !== false && (
+                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
+                  Auto-QR Shift On
+                </span>
+              )}
             </div>
             <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{selectedEmployee.designation}</span>
@@ -76,6 +90,17 @@ export const AdminCalendarPage: React.FC<{
                 Week Off: {selectedEmployee.weekOffDays.map((d) => WEEKDAY_NAMES[d]).join(', ')}
               </span>
             </div>
+            {selectedEmployee.nextShiftOverride && (
+              <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
+                <span className="material-symbols-outlined text-sm">event_upcoming</span>
+                <span>
+                  Scheduled Next-Day Shift ({formatShortDate(selectedEmployee.nextShiftOverride.effectiveDate)}):{' '}
+                  <strong>{selectedEmployee.nextShiftOverride.shift}</strong> (
+                  {formatTime12Ist(selectedEmployee.nextShiftOverride.shiftStart)} –{' '}
+                  {formatTime12Ist(selectedEmployee.nextShiftOverride.shiftEnd)})
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

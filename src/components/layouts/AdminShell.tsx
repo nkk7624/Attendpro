@@ -19,6 +19,13 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({ children }
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [istClock, setIstClock] = useState(() => getIstNowString());
 
+  const employeeLoginHref = (() => {
+    if (typeof window === 'undefined') return '?view=employee-login';
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', 'employee-login');
+    return url.toString();
+  })();
+
   useEffect(() => {
     const t = window.setInterval(() => setIstClock(getIstNowString()), 15000);
     return () => window.clearInterval(t);
@@ -101,14 +108,16 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({ children }
             </div>
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => handleNav('employee-portal')}
+        <a
+          href={employeeLoginHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setMobileMenuOpen(false)}
           className="w-full py-2.5 px-3 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-between transition-colors"
         >
           <span>Employee ID Dashboard</span>
-          <span className="material-symbols-outlined text-base">badge</span>
-        </button>
+          <span className="material-symbols-outlined text-base">open_in_new</span>
+        </a>
         <button
           type="button"
           onClick={signOut}
@@ -155,13 +164,15 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({ children }
               <span className="material-symbols-outlined text-base text-secondary">schedule</span>
               <span>{istClock}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('employee-portal')}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 whitespace-nowrap"
+            <a
+              href={employeeLoginHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 whitespace-nowrap inline-flex items-center gap-1.5"
             >
-              Employee ID Login
-            </button>
+              <span>Employee ID Login</span>
+              <span className="material-symbols-outlined text-sm text-slate-500">open_in_new</span>
+            </a>
           </div>
         </header>
 

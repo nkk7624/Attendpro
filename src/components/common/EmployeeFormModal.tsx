@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import type { EmployeeProfile, ShiftCode } from '../../types/attendpro';
+import type { EmployeeProfile, NextShiftOverride, ShiftCode } from '../../types/attendpro';
 import {
   formatHoursLabel,
   getIstTodayIso,
+  getIstTomorrowIso,
   SHIFT_DEFINITIONS,
   WEEKDAY_NAMES,
 } from '../../utils/shiftEngine';
@@ -15,7 +16,14 @@ interface EmployeeFormModalProps {
 }
 
 export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, employee, onClose }) => {
-  const { addEmployee, updateEmployee, employees } = useApp();
+  const {
+    addEmployee,
+    updateEmployee,
+    employees,
+    adminSession,
+    validateEmployeeCredentialAvailability,
+    createEmployeeAccount,
+  } = useApp();
   const isEdit = Boolean(employee);
 
   const [empCode, setEmpCode] = useState('');
@@ -33,6 +41,15 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
   const [shiftEnd, setShiftEnd] = useState('14:30');
   const [customWorkHours, setCustomWorkHours] = useState<number>(8.5);
   const [weekOffDays, setWeekOffDays] = useState<number[]>([0]);
+  const [autoShiftOnQr, setAutoShiftOnQr] = useState<boolean>(true);
+
+  const [hasNextShift, setHasNextShift] = useState<boolean>(false);
+  const [nextShiftDate, setNextShiftDate] = useState<string>(getIstTomorrowIso());
+  const [nextShiftCode, setNextShiftCode] = useState<ShiftCode>('Shift B');
+  const [nextShiftStart, setNextShiftStart] = useState<string>(SHIFT_DEFINITIONS['Shift B'].startTime);
+  const [nextShiftEnd, setNextShiftEnd] = useState<string>(SHIFT_DEFINITIONS['Shift B'].endTime);
+  const [nextShiftHours, setNextShiftHours] = useState<number>(SHIFT_DEFINITIONS['Shift B'].defaultHours);
+  const [nextShiftNote, setNextShiftNote] = useState<string>('');
 
   const [paidLeave, setPaidLeave] = useState(12);
   const [sickLeave, setSickLeave] = useState(6);
@@ -40,6 +57,10 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
   const [dailyRate, setDailyRate] = useState<number>(0);
   const [otHourlyRate, setOtHourlyRate] = useState<number>(0);
   const [recalcOt, setRecalcOt] = useState(true);
+  const [empPassword, setEmpPassword] = useState('');
+  const [showEmpPw, setShowEmpPw] = useState(false);
+  const [credError, setCredError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +84,25 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       setCasualLeave(employee.leaveBalances.casual);
       setDailyRate(employee.dailyRate ?? 0);
       setOtHourlyRate(employee.otHourlyRate ?? 0);
+      setAutoShiftOnQr(employee.autoShiftOnQr ?? true);
+      if (employee.nextShiftOverride) {
+        setHasNextShift(true);
+        setNextShiftDate(employee.nextShiftOverride.effectiveDate);
+        setNextShiftCode(employee.nextShiftOverride.shift);
+        setNextShiftStart(employee.nextShiftOverride.shiftStart);
+        setNextShiftEnd(employee.nextShiftOverride.shiftEnd);
+        setNextShiftHours(employee.nextShiftOverride.customWorkHours);
+        setNextShiftNote(employee.nextShiftOverride.note || '');
+      } else {
+        setHasNextShift(false);
+        setNextShiftDate(getIstTomorrowIso());
+        const fallbackCode: ShiftCode = employee.shift === 'Shift A' ? 'Shift B' : 'Shift A';
+        setNextShiftCode(fallbackCode);
+        setNextShiftStart(SHIFT_DEFINITIONS[fallbackCode].startTime);
+        setNextShiftEnd(SHIFT_DEFINITIONS[fallbackCode].endTime);
+        setNextShiftHours(SHIFT_DEFINITIONS[fallbackCode].defaultHours);
+        setNextShiftNote('');
+      }
       setRecalcOt(true);
     } else {
       const nextNum = 101 + employees.length;
@@ -85,10 +125,22 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       setCasualLeave(5);
       setDailyRate(0);
       setOtHourlyRate(0);
+      setAutoShiftOnQr(true);
+      setHasNextShift(false);
+      setNextShiftDate(getIstTomorrowIso());
+      setNextShiftCode('Shift B');
+      setNextShiftStart(SHIFT_DEFINITIONS['Shift B'].startTime);
+      setNextShiftEnd(SHIFT_DEFINITIONS['Shift B'].endTime);
+      setNextShiftHours(SHIFT_DEFINITIONS['Shift B'].defaultHours);
+      setNextShiftNote('');
     }
+    setEmpPassword('');
+    setShowEmpPw(false);
+    setCredError('');
+    setSaving(false);
   }, [open, employee, employees.length]);
 
-  if (!open) return null;
+  if (!open || !adminSession) return null;
 
   const handleSelectShift = (code: ShiftCode) => {
     setShift(code);
@@ -98,14 +150,23 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
     setCustomWorkHours(def.defaultHours);
   };
 
+  const handleSelectNextShift = (code: ShiftCode) => {
+    setNextShiftCode(code);
+    const def = SHIFT_DEFINITIONS[code];
+    setNextShiftStart(def.startTime);
+    setNextShiftEnd(def.endTime);
+    setNextShiftHours(def.defaultHours);
+  };
+
   const toggleWeekOffDay = (dayIdx: number) => {
     setWeekOffDays((prev) =>
       prev.includes(dayIdx) ? prev.filter((d) => d !== dayIdx) : [...prev, dayIdx].sort((a, b) => a - b)
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCredError('');
     const safeHours = Math.max(1, Math.min(24, Number(customWorkHours) || 8.5));
     const safeWeekOff = weekOffDays.length > 0 ? weekOffDays : [0];
 
@@ -114,6 +175,30 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       .toUpperCase()
       .replace(/[^A-Z0-9_-]+/g, '-')
       .replace(/^-|-$/g, '') || `EMP-${101 + employees.length}`;
+
+    const trimmedPw = empPassword.trim();
+    if (trimmedPw) {
+      setSaving(true);
+      const check = await validateEmployeeCredentialAvailability(cleanCode, trimmedPw);
+      if (!check.ok) {
+        setSaving(false);
+        setCredError(check.message);
+        return;
+      }
+    }
+
+    const builtNextShift: NextShiftOverride | undefined =
+      hasNextShift && nextShiftDate.length === 10
+        ? {
+            effectiveDate: nextShiftDate,
+            shift: nextShiftCode,
+            shiftStart: nextShiftStart,
+            shiftEnd: nextShiftEnd,
+            customWorkHours: Math.max(1, Math.min(24, Number(nextShiftHours) || 8.5)),
+            ...(nextShiftNote.trim() ? { note: nextShiftNote.trim() } : {}),
+            updatedAt: new Date().toISOString().slice(0, 32),
+          }
+        : undefined;
 
     if (isEdit && employee) {
       updateEmployee(
@@ -140,9 +225,30 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
           },
           dailyRate: Math.max(0, Number(dailyRate) || 0),
           otHourlyRate: Math.max(0, Number(otHourlyRate) || 0),
+          autoShiftOnQr,
+          nextShiftOverride: builtNextShift,
         },
         recalcOt
       );
+      if (trimmedPw) {
+        const res = await createEmployeeAccount({
+          empId: cleanCode,
+          password: trimmedPw,
+          name: name.trim() || employee.name,
+          employerAdminId: adminSession.adminId,
+          autoSignIn: false,
+          existingProfile: {
+            id: employee.id,
+            ownerAdminId: adminSession.adminId,
+            name: name.trim() || employee.name,
+          },
+        });
+        setSaving(false);
+        if (!res.ok) {
+          setCredError(res.message);
+          return;
+        }
+      }
       onClose();
     } else {
       const ok = addEmployee({
@@ -167,7 +273,25 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
         },
         dailyRate: Math.max(0, Number(dailyRate) || 0),
         otHourlyRate: Math.max(0, Number(otHourlyRate) || 0),
+        autoShiftOnQr,
+        nextShiftOverride: builtNextShift,
       });
+      if (ok && trimmedPw) {
+        const res = await createEmployeeAccount({
+          empId: cleanCode,
+          password: trimmedPw,
+          name: name.trim(),
+          employerAdminId: adminSession.adminId,
+          autoSignIn: false,
+        });
+        setSaving(false);
+        if (!res.ok) {
+          setCredError(res.message);
+          return;
+        }
+      } else {
+        setSaving(false);
+      }
       if (ok) onClose();
     }
   };
@@ -393,6 +517,119 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
                 <span>Recalculate existing month OT hours using {formatHoursLabel(customWorkHours)} daily target</span>
               </label>
             )}
+
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoShiftOnQr}
+                onChange={(e) => setAutoShiftOnQr(e.target.checked)}
+                className="w-4 h-4 accent-secondary rounded"
+              />
+              <span>
+                Auto-fetch shift on QR scan based on IST scan time (Shift A 6AM–2:30PM · Shift B 2:30PM–11PM · Shift C 11PM–6AM)
+              </span>
+            </label>
+          </div>
+
+          {/* Next-Day / Scheduled Shift Override */}
+          <div className="pt-3 border-t border-slate-200 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-display font-bold text-slate-900">
+                  Next-Day Shift Change (Admin Schedule)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Schedule a shift for tomorrow or an upcoming date. Visible immediately in the Employee Dashboard.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-secondary cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={hasNextShift}
+                  onChange={(e) => setHasNextShift(e.target.checked)}
+                  className="w-4 h-4 accent-secondary rounded"
+                />
+                <span>Schedule Shift</span>
+              </label>
+            </div>
+
+            {hasNextShift && (
+              <div className="rounded-xl bg-blue-50/50 border border-blue-200/80 p-3.5 flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Effective Date (Default: Tomorrow IST)
+                    </label>
+                    <input
+                      type="date"
+                      value={nextShiftDate}
+                      onChange={(e) => setNextShiftDate(e.target.value)}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Next Shift Preset
+                    </label>
+                    <select
+                      value={nextShiftCode}
+                      onChange={(e) => handleSelectNextShift(e.target.value as ShiftCode)}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900"
+                    >
+                      {(['Shift A', 'Shift B', 'Shift C', 'Custom'] as ShiftCode[]).map((code) => (
+                        <option key={code} value={code}>
+                          {SHIFT_DEFINITIONS[code].name} ({SHIFT_DEFINITIONS[code].timeLabelIst})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Start (IST)</label>
+                    <input
+                      type="time"
+                      value={nextShiftStart}
+                      onChange={(e) => setNextShiftStart(e.target.value)}
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">End (IST)</label>
+                    <input
+                      type="time"
+                      value={nextShiftEnd}
+                      onChange={(e) => setNextShiftEnd(e.target.value)}
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Daily Target Hrs</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      max="16"
+                      value={nextShiftHours}
+                      onChange={(e) => setNextShiftHours(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-secondary"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Note for Employee (optional)</label>
+                  <input
+                    type="text"
+                    value={nextShiftNote}
+                    onChange={(e) => setNextShiftNote(e.target.value)}
+                    placeholder="e.g. Covering afternoon rotation tomorrow"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Week Offs & Leave Balances */}
@@ -497,6 +734,42 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
             </div>
           </div>
 
+          {/* Employee Login Credential (Unique ID & Password) */}
+          <div className="pt-3 border-t border-slate-200 flex flex-col gap-2">
+            <div>
+              <h3 className="text-sm font-display font-bold text-slate-900">
+                Employee Portal Login Password (Optional)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Assign a unique password (6+ chars) so the employee can log in with {empCode || 'their ID'} right away, or let them sign up themselves from the Landing Page.
+              </p>
+            </div>
+            <div className="relative">
+              <input
+                type={showEmpPw ? 'text' : 'password'}
+                value={empPassword}
+                onChange={(e) => {
+                  setEmpPassword(e.target.value);
+                  setCredError('');
+                }}
+                placeholder={isEdit ? 'Leave blank unless setting first-time password' : 'Set unique password (minimum 6 characters)'}
+                className="w-full h-10 pl-3 pr-16 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+              />
+              <button
+                type="button"
+                onClick={() => setShowEmpPw((v) => !v)}
+                className="absolute right-2.5 top-2 text-xs font-semibold text-slate-500 hover:text-slate-800 px-1.5 py-0.5"
+              >
+                {showEmpPw ? 'Hide' : 'Show'}
+              </button>
+            </div>
+            {credError && (
+              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-lg">
+                {credError}
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
             <button
               type="button"
@@ -507,9 +780,10 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-secondary hover:bg-secondary-container text-white text-sm font-semibold"
+              disabled={saving}
+              className="px-5 py-2 rounded-lg bg-secondary hover:bg-secondary-container disabled:opacity-60 text-white text-sm font-semibold"
             >
-              {isEdit ? 'Save Changes' : 'Add Employee'}
+              {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Employee'}
             </button>
           </div>
         </form>

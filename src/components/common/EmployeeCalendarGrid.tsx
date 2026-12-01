@@ -415,8 +415,27 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   const entry = entryByDate.get(iso);
                   const isSelected = selectedDate === iso;
 
+                  const isNextShiftDate = employee.nextShiftOverride?.effectiveDate === iso;
+
                   // In Employee View (onlyTracked), untracked days are rendered neutrally without synthetic status
                   if (!entry && onlyTracked) {
+                    if (isNextShiftDate && employee.nextShiftOverride) {
+                      return (
+                        <button
+                          key={iso}
+                          type="button"
+                          onClick={() => setSelectedDate(iso)}
+                          className={`min-h-[88px] p-2 rounded-lg border text-left flex flex-col justify-between transition-all bg-indigo-50/70 border-indigo-300 hover:border-indigo-400 ${
+                            isSelected ? 'ring-2 ring-indigo-600' : ''
+                          }`}
+                        >
+                          <span className="text-xs font-mono font-bold text-indigo-900 tabular-nums">{dayNum}</span>
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-100 border border-indigo-200 text-[10px] font-semibold text-indigo-800 w-fit">
+                            Next: {employee.nextShiftOverride.shift}
+                          </span>
+                        </button>
+                      );
+                    }
                     return (
                       <div
                         key={iso}
@@ -437,7 +456,9 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                         type="button"
                         onClick={() => setSelectedDate(iso)}
                         className={`min-h-[88px] p-2 rounded-lg border text-left flex flex-col justify-between transition-all ${
-                          isWo
+                          isNextShiftDate
+                            ? 'bg-indigo-50/70 border-indigo-300 hover:border-indigo-400'
+                            : isWo
                             ? 'bg-slate-50/90 border-slate-200 hover:border-slate-300'
                             : 'bg-white border-dashed border-slate-200 hover:border-secondary/60'
                         } ${isSelected ? 'ring-2 ring-secondary border-secondary' : ''} ${
@@ -445,9 +466,15 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                         }`}
                       >
                         <span className="text-xs font-mono font-bold text-slate-700 tabular-nums">{dayNum}</span>
-                        <span className="text-[10px] font-medium text-slate-400">
-                          {isWo ? 'Week Off' : 'Not Marked'}
-                        </span>
+                        {isNextShiftDate && employee.nextShiftOverride ? (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-100 border border-indigo-200 text-[10px] font-semibold text-indigo-800 w-fit">
+                            Next: {employee.nextShiftOverride.shift}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-slate-400">
+                            {isWo ? 'Week Off' : 'Not Marked'}
+                          </span>
+                        )}
                       </button>
                     );
                   }
@@ -479,6 +506,11 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                       </div>
 
                       <div className="flex flex-col gap-0.5 mt-1">
+                        {isNextShiftDate && employee.nextShiftOverride && (
+                          <span className="inline-flex items-center px-1 py-0.5 rounded bg-indigo-100 text-[9px] font-semibold text-indigo-800 w-fit">
+                            Next: {employee.nextShiftOverride.shift}
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold w-fit ${style.badge}`}
                         >
@@ -593,6 +625,24 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   {selectedEntry.status}
                 </span>
               </div>
+
+              {employee.nextShiftOverride &&
+                selectedDate === employee.nextShiftOverride.effectiveDate && (
+                  <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-3 text-xs text-indigo-900 flex flex-col gap-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-base">event_upcoming</span>
+                      <span>Scheduled Next-Day Shift: {employee.nextShiftOverride.shift}</span>
+                    </div>
+                    <div className="font-mono text-[11px] text-indigo-700">
+                      {formatTime12Ist(employee.nextShiftOverride.shiftStart)} –{' '}
+                      {formatTime12Ist(employee.nextShiftOverride.shiftEnd)} IST · Target{' '}
+                      {formatHoursLabel(employee.nextShiftOverride.customWorkHours)}
+                    </div>
+                    {employee.nextShiftOverride.note && (
+                      <div className="text-[11px] text-indigo-800">{employee.nextShiftOverride.note}</div>
+                    )}
+                  </div>
+                )}
 
               {editable ? (
                 <form onSubmit={handleSaveDay} className="flex flex-col gap-4">

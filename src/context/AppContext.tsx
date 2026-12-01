@@ -39,9 +39,12 @@ import type {
   AppRoute,
   DailyAttendanceEntry,
   DayAttendanceStatus,
+  EmployeeAccount,
   EmployeeProfile,
+  EmployeeSession,
   LeaveRequestItem,
   LiveScanEvent,
+  NextShiftOverride,
   OrganizationSettings,
   QrStation,
   ShiftCode,
@@ -50,6 +53,7 @@ import type {
 import {
   generateSaltHex,
   hashAdminPassword,
+  hashPasswordDigestHex,
   isValidAdminIdFormat,
   normalizeAdminId,
   verifyAdminPassword,
@@ -59,9 +63,12 @@ import {
   calculateWorkedFromTimes,
   classifyAttendanceFromHours,
   formatHoursLabel,
+  formatShortDate,
   formatTime12Ist,
+  getEffectiveShiftForDate,
   getIstTime24,
   getIstTodayIso,
+  resolveShiftForQrClockIn,
   SHIFT_DEFINITIONS,
 } from '../utils/shiftEngine';
 
@@ -85,7 +92,9 @@ interface SessionState {
   viewedEmployeeCode: string;
   viewedEmployerAdminId: string | null;
   adminSession: AdminSession | null;
+  employeeSession: EmployeeSession | null;
   rememberedAdminIds: string[];
+  rememberedEmployeeIds: string[];
 }
 
 const SESSION_STORAGE_KEY = 'attendpro_session_v5';
@@ -98,40 +107,97 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
   return out;
 }
 
+function sanitizeNextShiftOverride(
+  ov?: NextShiftOverride | null
+): NextShiftOverride | undefined {
+  if (!ov || !ov.effectiveDate || ov.effectiveDate.length !== 10) return undefined;
+  const clean: NextShiftOverride = {
+    effectiveDate: ov.effectiveDate,
+    shift: ov.shift,
+    shiftStart: ov.shiftStart,
+    shiftEnd: ov.shiftEnd,
+    customWorkHours: Math.max(0.5, Math.min(24, Number(ov.customWorkHours) || 8.5)),
+    updatedAt: ov.updatedAt || new Date().toISOString().slice(0, 32),
+  };
+  const trimmedNote = ov.note?.trim();
+  if (trimmedNote) {
+    clean.note = trimmedNote.slice(0, 200);
+  }
+  return clean;
+}
+
 function getInitialSession(): SessionState {
+  const params =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const requestedView = params?.get('view');
+
   try {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SessionState>;
       const adminSession = parsed.adminSession ?? null;
+      const employeeSession = parsed.employeeSession ?? null;
+
+      if (requestedView === 'employee-login') {
+        return {
+          route: 'employee-portal',
+          userRole: 'employee',
+          viewedEmployeeId: employeeSession?.employeeDocId ?? null,
+          viewedEmployeeCode: employeeSession?.empCode ?? '',
+          viewedEmployerAdminId: employeeSession?.ownerAdminId ?? null,
+          adminSession,
+          employeeSession,
+          rememberedAdminIds: Array.isArray(parsed.rememberedAdminIds) ? parsed.rememberedAdminIds : [],
+          rememberedEmployeeIds: Array.isArray(parsed.rememberedEmployeeIds) ? parsed.rememberedEmployeeIds : [],
+        };
+      }
+
       let route: AppRoute = parsed.route ?? 'landing';
       if (route.startsWith('admin-') && !adminSession) {
-        route = 'landing';
+        route = employeeSession ? 'employee-portal' : 'landing';
       }
       if (route === 'employee-portal' && (!parsed.viewedEmployeeCode || !parsed.viewedEmployerAdminId)) {
+        if (employeeSession) {
+          return {
+            route: 'employee-portal',
+            userRole: 'employee',
+            viewedEmployeeId: employeeSession.employeeDocId,
+            viewedEmployeeCode: employeeSession.empCode,
+            viewedEmployerAdminId: employeeSession.ownerAdminId,
+            adminSession: null,
+            employeeSession,
+            rememberedAdminIds: Array.isArray(parsed.rememberedAdminIds) ? parsed.rememberedAdminIds : [],
+            rememberedEmployeeIds: Array.isArray(parsed.rememberedEmployeeIds) ? parsed.rememberedEmployeeIds : [],
+          };
+        }
         route = 'landing';
       }
       return {
         route,
         userRole: parsed.userRole ?? (adminSession ? 'admin' : 'employee'),
-        viewedEmployeeId: parsed.viewedEmployeeId ?? null,
-        viewedEmployeeCode: parsed.viewedEmployeeCode ?? '',
-        viewedEmployerAdminId: parsed.viewedEmployerAdminId ?? null,
+        viewedEmployeeId: parsed.viewedEmployeeId ?? employeeSession?.employeeDocId ?? null,
+        viewedEmployeeCode: parsed.viewedEmployeeCode ?? employeeSession?.empCode ?? '',
+        viewedEmployerAdminId: parsed.viewedEmployerAdminId ?? employeeSession?.ownerAdminId ?? null,
         adminSession,
+        employeeSession,
         rememberedAdminIds: Array.isArray(parsed.rememberedAdminIds) ? parsed.rememberedAdminIds : [],
+        rememberedEmployeeIds: Array.isArray(parsed.rememberedEmployeeIds) ? parsed.rememberedEmployeeIds : [],
       };
     }
   } catch {
     // ignore storage errors
   }
+
   return {
-    route: 'landing',
+    route: requestedView === 'employee-login' ? 'employee-portal' : 'landing',
     userRole: 'employee',
     viewedEmployeeId: null,
     viewedEmployeeCode: '',
     viewedEmployerAdminId: null,
     adminSession: null,
+    employeeSession: null,
     rememberedAdminIds: [],
+    rememberedEmployeeIds: [],
   };
 }
 
@@ -201,7 +267,9 @@ interface AppContextValue {
   viewedEmployeeCode: string;
   viewedEmployerAdminId: string | null;
   adminSession: AdminSession | null;
+  employeeSession: EmployeeSession | null;
   rememberedAdminIds: string[];
+  rememberedEmployeeIds: string[];
   dbReady: boolean;
   orgSettings: OrganizationSettings;
   employees: EmployeeProfile[];
@@ -223,10 +291,27 @@ interface AppContextValue {
     adminId: string,
     password: string
   ) => Promise<{ ok: boolean; message: string }>;
+  validateEmployeeCredentialAvailability: (
+    empId: string,
+    password: string
+  ) => Promise<{ ok: boolean; message: string }>;
+  createEmployeeAccount: (payload: {
+    empId: string;
+    password: string;
+    name?: string;
+    employerAdminId?: string;
+    autoSignIn?: boolean;
+    existingProfile?: { id: string; ownerAdminId: string; name: string };
+  }) => Promise<{ ok: boolean; ambiguous?: boolean; message: string }>;
+  signInWithEmployeeCredentials: (
+    empId: string,
+    password: string
+  ) => Promise<{ ok: boolean; needsSignup?: boolean; message: string }>;
   lookupEmployeeById: (
     empCode: string,
     employerAdminId?: string
   ) => Promise<EmployeeLookupResult>;
+  signOutEmployee: () => void;
   signOut: () => void;
   updateOrgSettings: (partial: Partial<OrganizationSettings>) => void;
   addEmployee: (
@@ -241,6 +326,21 @@ interface AppContextValue {
   bulkUpdatePayrollRates: (dailyRate: number, otHourlyRate: number, onlyUnset?: boolean) => void;
   sharePayrollWithEmployee: (empId: string, yearMonth: string) => void;
   shareAllPayrollsForMonth: (yearMonth: string) => void;
+  setEmployeeNextDayShift: (empId: string, override: NextShiftOverride | null) => void;
+  bulkUpdateEmployees: (
+    empIds: string[],
+    patch: {
+      department?: string;
+      status?: EmployeeProfile['status'];
+      shift?: ShiftCode;
+      shiftStart?: string;
+      shiftEnd?: string;
+      customWorkHours?: number;
+      autoShiftOnQr?: boolean;
+      nextShiftOverride?: NextShiftOverride | null;
+    }
+  ) => void;
+  bulkDeleteEmployees: (empIds: string[]) => void;
   deleteEmployee: (empId: string) => void;
   getMonthEntriesForEmployee: (empCode: string, yearMonth: string) => DailyAttendanceEntry[];
   getTrackedEntriesForEmployee: (empCode: string, yearMonth: string) => DailyAttendanceEntry[];
@@ -272,6 +372,7 @@ interface AppContextValue {
     actionOverride?: 'Clock In' | 'Clock Out'
   ) => {
     ok: boolean;
+    alreadyRecorded?: 'Clock In' | 'Clock Out' | 'Both';
     action?: 'Clock In' | 'Clock Out';
     statusResult?: DayAttendanceStatus;
     timeIst?: string;
@@ -299,6 +400,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const ensuringQrRef = useRef<string | null>(null);
+  const latestEmployeesRef = useRef<EmployeeProfile[]>([]);
+
+  useEffect(() => {
+    latestEmployeesRef.current = employees;
+  }, [employees]);
 
   useEffect(() => {
     try {
@@ -676,6 +782,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           viewedEmployeeId: null,
           viewedEmployeeCode: '',
           viewedEmployerAdminId: null,
+          employeeSession: null,
           adminSession: { adminId: normalizedId, name: cleanName, companyName: cleanCompany },
           rememberedAdminIds: Array.from(new Set([normalizedId, ...prev.rememberedAdminIds])).slice(0, 5),
         }));
@@ -736,6 +843,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           viewedEmployeeId: null,
           viewedEmployeeCode: '',
           viewedEmployerAdminId: null,
+          employeeSession: null,
           adminSession: {
             adminId: data.adminId,
             name: data.name,
@@ -753,6 +861,371 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Unable to verify credentials.';
         addToast({ title: 'Login Error', description: msg, tone: 'error' });
+        return { ok: false, message: msg };
+      }
+    },
+    [addToast]
+  );
+
+  const validateEmployeeCredentialAvailability = useCallback(
+    async (empIdInput: string, password: string): Promise<{ ok: boolean; message: string }> => {
+      const normalizedId = normalizeAdminId(empIdInput);
+      const cleanCode = empIdInput.trim().toUpperCase();
+      if (!isValidAdminIdFormat(normalizedId)) {
+        return {
+          ok: false,
+          message: 'Employee ID must be 3–32 characters using letters, numbers, hyphens (-), or underscores (_).',
+        };
+      }
+      if (password.length < 6) {
+        return { ok: false, message: 'Password must be at least 6 characters long.' };
+      }
+      if (password.trim().toLowerCase() === normalizedId) {
+        return { ok: false, message: 'Password must be different from your Employee ID.' };
+      }
+
+      try {
+        const [accSnap, pwDigest] = await Promise.all([
+          getDoc(doc(db, 'employeeAccounts', normalizedId)),
+          hashPasswordDigestHex(password),
+        ]);
+        if (accSnap.exists()) {
+          return {
+            ok: false,
+            message: `Employee ID "${cleanCode}" is already registered in the database. Use Employee Login or pick a unique Employee ID.`,
+          };
+        }
+        const lockSnap = await getDoc(doc(db, 'employeePasswordLocks', pwDigest));
+        if (lockSnap.exists()) {
+          return {
+            ok: false,
+            message: 'This password is already in use by another employee account. Please choose a unique password.',
+          };
+        }
+        return { ok: true, message: 'Unique ID and password available.' };
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Unable to verify credential uniqueness.';
+        return { ok: false, message: msg };
+      }
+    },
+    []
+  );
+
+  const createEmployeeAccount = useCallback(
+    async (payload: {
+      empId: string;
+      password: string;
+      name?: string;
+      employerAdminId?: string;
+      autoSignIn?: boolean;
+      existingProfile?: { id: string; ownerAdminId: string; name: string };
+    }): Promise<{ ok: boolean; ambiguous?: boolean; message: string }> => {
+      const normalizedId = normalizeAdminId(payload.empId);
+      const cleanCode = payload.empId.trim().toUpperCase();
+      const password = payload.password;
+      const shouldSignIn = payload.autoSignIn !== false;
+
+      const availability = await validateEmployeeCredentialAvailability(payload.empId, password);
+      if (!availability.ok) {
+        return availability;
+      }
+
+      const explicitAdminId = payload.employerAdminId?.trim()
+        ? normalizeAdminId(payload.employerAdminId)
+        : '';
+
+      try {
+        let targetDocId = payload.existingProfile?.id || '';
+        let targetAdminId = payload.existingProfile?.ownerAdminId || '';
+        let targetName = payload.existingProfile?.name || (payload.name || '').trim();
+        let newProfileToCreate: EmployeeProfile | null = null;
+
+        if (!targetDocId) {
+          const stateMatch = latestEmployeesRef.current.find(
+            (e) =>
+              e.empCode.toUpperCase() === cleanCode &&
+              (!explicitAdminId || e.ownerAdminId === explicitAdminId) &&
+              (!session.adminSession || Boolean(explicitAdminId) || e.ownerAdminId === session.adminSession.adminId)
+          );
+          if (stateMatch) {
+            targetDocId = stateMatch.id;
+            targetAdminId = stateMatch.ownerAdminId;
+            targetName = stateMatch.name;
+          }
+        }
+
+        if (!targetDocId) {
+          const qRef = explicitAdminId
+            ? query(
+                collection(db, 'employees'),
+                where('ownerEmpKey', '==', makeOwnerEmpKey(explicitAdminId, cleanCode))
+              )
+            : query(collection(db, 'employees'), where('empCode', '==', cleanCode));
+
+          const snap = await getDocs(qRef);
+          let matches = snap.docs.map((d) => {
+            const raw = d.data() as EmployeeProfile;
+            const ownerId = raw.ownerAdminId || DEMO_ADMIN_ID;
+            return {
+              ...raw,
+              ownerAdminId: ownerId,
+              ownerEmpKey: raw.ownerEmpKey || makeOwnerEmpKey(ownerId, raw.empCode),
+            };
+          });
+
+          if (session.adminSession && !explicitAdminId) {
+            matches = matches.filter((m) => m.ownerAdminId === session.adminSession!.adminId);
+          }
+
+          if (matches.length > 1) {
+            return {
+              ok: false,
+              ambiguous: true,
+              message:
+                'More than one employer has this Employee ID. Enter your Employer Admin ID to link your account.',
+            };
+          }
+
+          if (matches.length === 1) {
+            const found = matches[0];
+            targetDocId = found.id;
+            targetAdminId = found.ownerAdminId;
+            targetName = found.name;
+          } else {
+            if (!targetName) {
+              return {
+                ok: false,
+                message: `Employee ID "${cleanCode}" is new. Please enter your Full Name to register.`,
+              };
+            }
+
+            if (explicitAdminId) {
+              if (!isValidAdminIdFormat(explicitAdminId)) {
+                return { ok: false, message: 'Enter a valid Employer Admin ID (3–32 characters).' };
+              }
+              const adminSnap = await getDoc(doc(db, 'admins', explicitAdminId));
+              if (!adminSnap.exists()) {
+                return {
+                  ok: false,
+                  message: `Employer Admin ID "${explicitAdminId}" was not found. Check the Admin ID from your employer or leave it blank.`,
+                };
+              }
+              targetAdminId = explicitAdminId;
+            } else {
+              targetAdminId = session.adminSession?.adminId || DEMO_ADMIN_ID;
+            }
+
+            const initials =
+              targetName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((p) => p[0]?.toUpperCase() || '')
+                .join('') || 'EM';
+
+            const defShift = SHIFT_DEFINITIONS['Shift A'];
+            targetDocId = `emp-${targetAdminId}-${Date.now()}`;
+            newProfileToCreate = {
+              id: targetDocId,
+              ownerAdminId: targetAdminId,
+              ownerEmpKey: makeOwnerEmpKey(targetAdminId, cleanCode),
+              empCode: cleanCode,
+              name: targetName,
+              initials,
+              email: `${normalizedId}@attendpro.in`,
+              phone: '+91 98000 00000',
+              designation: 'Team Member',
+              department: 'Operations',
+              location: 'Bengaluru HQ',
+              joiningDate: getIstTodayIso(),
+              status: 'Active',
+              avatarUrl: AVATARS.sarah,
+              shift: 'Shift A',
+              shiftStart: defShift.startTime,
+              shiftEnd: defShift.endTime,
+              customWorkHours: defShift.defaultHours,
+              weekOffDays: [0],
+              leaveBalances: { paid: 12, sick: 6, casual: 5 },
+              autoShiftOnQr: true,
+            };
+          }
+        }
+
+        const salt = generateSaltHex();
+        const [pwHash, pwDigest] = await Promise.all([
+          hashAdminPassword(password, salt),
+          hashPasswordDigestHex(password),
+        ]);
+        const createdAt = new Date().toISOString().slice(0, 32);
+
+        const accountDoc: EmployeeAccount = {
+          empId: normalizedId,
+          empCode: cleanCode,
+          ownerAdminId: targetAdminId,
+          employeeDocId: targetDocId,
+          name: targetName,
+          passwordSalt: salt,
+          passwordHash: pwHash,
+          passwordDigest: pwDigest,
+          createdAt,
+        };
+
+        const batch = writeBatch(db);
+        if (newProfileToCreate) {
+          batch.set(doc(db, 'employees', newProfileToCreate.id), stripUndefined({ ...newProfileToCreate }));
+          if (targetAdminId === DEMO_ADMIN_ID) {
+            const orgSnap = await getDoc(doc(db, 'orgSettings', DEMO_ADMIN_ID));
+            if (!orgSnap.exists()) {
+              const defOrg = buildDefaultOrgSettings(DEMO_ADMIN_ID, 'Admin', 'AttendPro India');
+              const defStation = buildDefaultQrStation(DEMO_ADMIN_ID, 'AttendPro India');
+              batch.set(doc(db, 'orgSettings', DEMO_ADMIN_ID), stripUndefined({ ...defOrg }));
+              batch.set(doc(db, 'qrStations', defStation.id), stripUndefined({ ...defStation }));
+            }
+          }
+        }
+        batch.set(doc(db, 'employeeAccounts', normalizedId), accountDoc);
+        batch.set(doc(db, 'employeePasswordLocks', pwDigest), {
+          digest: pwDigest,
+          empId: normalizedId,
+          createdAt,
+        });
+        await batch.commit();
+
+        if (shouldSignIn) {
+          if (newProfileToCreate) {
+            setEmployees([newProfileToCreate]);
+          }
+          setAttendance([]);
+          setLeaveRequests([]);
+          setLiveScans([]);
+
+          const empSession: EmployeeSession = {
+            empId: normalizedId,
+            empCode: cleanCode,
+            name: targetName,
+            ownerAdminId: targetAdminId,
+            employeeDocId: targetDocId,
+            signedInAt: createdAt,
+          };
+
+          setSession((prev) => ({
+            ...prev,
+            userRole: 'employee',
+            adminSession: null,
+            employeeSession: empSession,
+            viewedEmployeeId: targetDocId,
+            viewedEmployeeCode: cleanCode,
+            viewedEmployerAdminId: targetAdminId,
+            route: 'employee-portal',
+            rememberedEmployeeIds: Array.from(new Set([cleanCode, ...prev.rememberedEmployeeIds])).slice(0, 5),
+          }));
+
+          addToast({
+            title: 'Employee Credentials Saved',
+            description: `${cleanCode} registered and saved in this browser — no need to log in again.`,
+            tone: 'success',
+          });
+        } else {
+          addToast({
+            title: 'Employee Login Credentials Created',
+            description: `Unique ID (${cleanCode}) & password saved in database.`,
+            tone: 'success',
+          });
+        }
+
+        return { ok: true, message: 'Employee credentials saved.' };
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Unable to save employee credentials.';
+        addToast({ title: 'Employee Sign Up Failed', description: msg, tone: 'error' });
+        return { ok: false, message: msg };
+      }
+    },
+    [addToast, session.adminSession, validateEmployeeCredentialAvailability]
+  );
+
+  const signInWithEmployeeCredentials = useCallback(
+    async (
+      empIdInput: string,
+      password: string
+    ): Promise<{ ok: boolean; needsSignup?: boolean; message: string }> => {
+      const normalizedId = normalizeAdminId(empIdInput);
+      const cleanCode = empIdInput.trim().toUpperCase();
+      if (!isValidAdminIdFormat(normalizedId)) {
+        return { ok: false, message: 'Enter a valid Employee ID (3–32 characters).' };
+      }
+      if (!password) {
+        return { ok: false, message: 'Please enter your employee password.' };
+      }
+
+      try {
+        const accSnap = await getDoc(doc(db, 'employeeAccounts', normalizedId));
+        if (!accSnap.exists()) {
+          return {
+            ok: false,
+            needsSignup: true,
+            message: `No saved login found for Employee ID "${cleanCode}". Switch to Employee Sign Up to set your unique ID & password.`,
+          };
+        }
+
+        const acc = accSnap.data() as EmployeeAccount;
+        const matched = await verifyAdminPassword(password, acc.passwordSalt, acc.passwordHash);
+        if (!matched) {
+          return { ok: false, message: 'Incorrect password for this Employee ID.' };
+        }
+
+        let resolvedEmp: EmployeeProfile | null = null;
+        const empSnap = await getDoc(doc(db, 'employees', acc.employeeDocId));
+        if (empSnap.exists()) {
+          resolvedEmp = empSnap.data() as EmployeeProfile;
+        } else {
+          const fallbackSnap = await getDocs(
+            query(
+              collection(db, 'employees'),
+              where('ownerEmpKey', '==', makeOwnerEmpKey(acc.ownerAdminId, acc.empCode))
+            )
+          );
+          if (!fallbackSnap.empty) {
+            resolvedEmp = fallbackSnap.docs[0].data() as EmployeeProfile;
+          }
+        }
+
+        const resolvedDocId = resolvedEmp?.id || acc.employeeDocId;
+        const resolvedName = resolvedEmp?.name || acc.name;
+
+        setEmployees(resolvedEmp ? [resolvedEmp] : []);
+        setAttendance([]);
+        setLeaveRequests([]);
+        setLiveScans([]);
+
+        const empSession: EmployeeSession = {
+          empId: acc.empId,
+          empCode: acc.empCode,
+          name: resolvedName,
+          ownerAdminId: acc.ownerAdminId,
+          employeeDocId: resolvedDocId,
+          signedInAt: new Date().toISOString().slice(0, 32),
+        };
+
+        setSession((prev) => ({
+          ...prev,
+          userRole: 'employee',
+          adminSession: null,
+          employeeSession: empSession,
+          viewedEmployeeId: resolvedDocId,
+          viewedEmployeeCode: acc.empCode,
+          viewedEmployerAdminId: acc.ownerAdminId,
+          route: 'employee-portal',
+          rememberedEmployeeIds: Array.from(new Set([acc.empCode, ...prev.rememberedEmployeeIds])).slice(0, 5),
+        }));
+
+        addToast({
+          title: `Welcome, ${resolvedName}`,
+          description: `${acc.empCode} signed in and remembered on this browser.`,
+          tone: 'success',
+        });
+        return { ok: true, message: 'Signed in.' };
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Unable to verify employee credentials.';
+        addToast({ title: 'Employee Login Error', description: msg, tone: 'error' });
         return { ok: false, message: msg };
       }
     },
@@ -850,6 +1323,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [addToast, session.adminSession]
   );
 
+  const signOutEmployee = useCallback(() => {
+    setEmployees([]);
+    setAttendance([]);
+    setLeaveRequests([]);
+    setQrStations([]);
+    setLiveScans([]);
+    setSession((prev) => ({
+      ...prev,
+      userRole: 'employee',
+      employeeSession: null,
+      viewedEmployeeId: null,
+      viewedEmployeeCode: '',
+      viewedEmployerAdminId: null,
+      route: 'landing',
+    }));
+  }, []);
+
   const signOut = useCallback(() => {
     setEmployees([]);
     setAttendance([]);
@@ -859,6 +1349,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSession((prev) => ({
       ...prev,
       adminSession: null,
+      employeeSession: null,
       userRole: 'employee',
       viewedEmployeeId: null,
       viewedEmployeeCode: '',
@@ -943,8 +1434,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         payrollSharedMonths: Array.isArray(payload.payrollSharedMonths)
           ? Array.from(new Set(payload.payrollSharedMonths.filter((m) => typeof m === 'string' && m.length > 0))).slice(-60)
           : undefined,
+        nextShiftOverride: sanitizeNextShiftOverride(payload.nextShiftOverride),
+        autoShiftOnQr: payload.autoShiftOnQr ?? true,
       };
 
+      latestEmployeesRef.current = [newEmp, ...latestEmployeesRef.current];
       setEmployees((prev) => [newEmp, ...prev]);
 
       void setDoc(doc(db, 'employees', newEmp.id), stripUndefined({ ...newEmp })).catch((err) =>
@@ -996,6 +1490,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updates.otHourlyRate !== undefined
           ? Math.max(0, Math.min(100000, Number(updates.otHourlyRate) || 0))
           : existing.otHourlyRate;
+      const nextNextShiftOverride =
+        'nextShiftOverride' in updates
+          ? sanitizeNextShiftOverride(updates.nextShiftOverride)
+          : sanitizeNextShiftOverride(existing.nextShiftOverride);
+
       const nextEmp: EmployeeProfile = {
         ...existing,
         ...updates,
@@ -1004,6 +1503,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         empCode: nextCode,
         dailyRate: nextDailyRate,
         otHourlyRate: nextOtRate,
+        nextShiftOverride: nextNextShiftOverride,
+        autoShiftOnQr:
+          updates.autoShiftOnQr !== undefined
+            ? updates.autoShiftOnQr
+            : existing.autoShiftOnQr ?? true,
         initials: updates.name
           ? updates.name
               .trim()
@@ -1252,6 +1756,158 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     },
     [addToast, employees, session.adminSession]
+  );
+
+  const setEmployeeNextDayShift = useCallback(
+    (empId: string, override: NextShiftOverride | null) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId) return;
+      const existing = employees.find((e) => e.id === empId && e.ownerAdminId === ownerAdminId);
+      if (!existing) return;
+
+      const cleanOverride = sanitizeNextShiftOverride(override);
+      const nextEmp: EmployeeProfile = {
+        ...existing,
+        nextShiftOverride: cleanOverride,
+      };
+
+      setEmployees((prev) => prev.map((e) => (e.id === empId ? nextEmp : e)));
+      void setDoc(doc(db, 'employees', nextEmp.id), stripUndefined({ ...nextEmp })).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `employees/${empId}`)
+      );
+
+      addToast({
+        title: cleanOverride ? 'Next-Day Shift Scheduled' : 'Next-Day Shift Cleared',
+        description: cleanOverride
+          ? `${existing.name} (${existing.empCode}) scheduled for ${cleanOverride.shift} on ${formatShortDate(cleanOverride.effectiveDate)}.`
+          : `Removed upcoming shift override for ${existing.name}.`,
+        tone: cleanOverride ? 'success' : 'info',
+      });
+    },
+    [addToast, employees, session.adminSession]
+  );
+
+  const bulkUpdateEmployees = useCallback(
+    (
+      empIds: string[],
+      patch: {
+        department?: string;
+        status?: EmployeeProfile['status'];
+        shift?: ShiftCode;
+        shiftStart?: string;
+        shiftEnd?: string;
+        customWorkHours?: number;
+        autoShiftOnQr?: boolean;
+        nextShiftOverride?: NextShiftOverride | null;
+      }
+    ) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId || empIds.length === 0) return;
+
+      const idSet = new Set(empIds);
+      const updatedList: EmployeeProfile[] = [];
+      const nextEmployees = employees.map((emp) => {
+        if (!idSet.has(emp.id) || emp.ownerAdminId !== ownerAdminId) return emp;
+
+        const nextOverride =
+          patch.nextShiftOverride !== undefined
+            ? sanitizeNextShiftOverride(patch.nextShiftOverride)
+            : sanitizeNextShiftOverride(emp.nextShiftOverride);
+
+        const nextEmp: EmployeeProfile = {
+          ...emp,
+          department: patch.department ? patch.department : emp.department,
+          status: patch.status ? patch.status : emp.status,
+          shift: patch.shift ? patch.shift : emp.shift,
+          shiftStart: patch.shiftStart ? patch.shiftStart : emp.shiftStart,
+          shiftEnd: patch.shiftEnd ? patch.shiftEnd : emp.shiftEnd,
+          customWorkHours:
+            patch.customWorkHours !== undefined
+              ? Math.max(1, Math.min(24, Number(patch.customWorkHours) || emp.customWorkHours))
+              : emp.customWorkHours,
+          autoShiftOnQr:
+            patch.autoShiftOnQr !== undefined ? patch.autoShiftOnQr : emp.autoShiftOnQr ?? true,
+          nextShiftOverride: nextOverride,
+        };
+        updatedList.push(nextEmp);
+        return nextEmp;
+      });
+
+      if (updatedList.length === 0) return;
+      setEmployees(nextEmployees);
+
+      const batch = writeBatch(db);
+      for (const emp of updatedList.slice(0, 300)) {
+        batch.set(doc(db, 'employees', emp.id), stripUndefined({ ...emp }));
+      }
+      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
+
+      addToast({
+        title: 'Employee List Updated',
+        description: `Saved changes for ${updatedList.length} selected employee${updatedList.length === 1 ? '' : 's'}.`,
+        tone: 'success',
+      });
+    },
+    [addToast, employees, session.adminSession]
+  );
+
+  const bulkDeleteEmployees = useCallback(
+    (empIds: string[]) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId || empIds.length === 0) return;
+
+      const idSet = new Set(empIds);
+      const targets = employees.filter((e) => idSet.has(e.id) && e.ownerAdminId === ownerAdminId);
+      if (targets.length === 0) return;
+
+      const targetCodes = new Set(targets.map((t) => t.empCode));
+      const targetIdSet = new Set(targets.map((t) => t.id));
+
+      const attToDelete = attendance.filter(
+        (a) => a.ownerAdminId === ownerAdminId && targetCodes.has(a.empCode)
+      );
+      const lvToDelete = leaveRequests.filter(
+        (l) => l.ownerAdminId === ownerAdminId && targetCodes.has(l.empCode)
+      );
+
+      setEmployees((prev) => prev.filter((e) => !targetIdSet.has(e.id)));
+      setAttendance((prev) =>
+        prev.filter((a) => !(a.ownerAdminId === ownerAdminId && targetCodes.has(a.empCode)))
+      );
+      setLeaveRequests((prev) =>
+        prev.filter((l) => !(l.ownerAdminId === ownerAdminId && targetCodes.has(l.empCode)))
+      );
+      setSession((prev) => ({
+        ...prev,
+        viewedEmployeeId:
+          prev.viewedEmployeeId && targetIdSet.has(prev.viewedEmployeeId)
+            ? null
+            : prev.viewedEmployeeId,
+        viewedEmployeeCode:
+          prev.viewedEmployeeId && targetIdSet.has(prev.viewedEmployeeId)
+            ? ''
+            : prev.viewedEmployeeCode,
+      }));
+
+      const batch = writeBatch(db);
+      for (const emp of targets.slice(0, 150)) {
+        batch.delete(doc(db, 'employees', emp.id));
+      }
+      for (const a of attToDelete.slice(0, 150)) {
+        batch.delete(doc(db, 'attendance', a.id));
+      }
+      for (const l of lvToDelete.slice(0, 100)) {
+        batch.delete(doc(db, 'leaveRequests', l.id));
+      }
+      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.DELETE, 'employees'));
+
+      addToast({
+        title: 'Employees Deleted',
+        description: `Removed ${targets.length} employee${targets.length === 1 ? '' : 's'} from your Admin panel.`,
+        tone: 'info',
+      });
+    },
+    [addToast, attendance, employees, leaveRequests, session.adminSession]
   );
 
   const deleteEmployee = useCallback(
@@ -1601,6 +2257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       actionOverride?: 'Clock In' | 'Clock Out'
     ): {
       ok: boolean;
+      alreadyRecorded?: 'Clock In' | 'Clock Out' | 'Both';
       action?: 'Clock In' | 'Clock Out';
       statusResult?: DayAttendanceStatus;
       timeIst?: string;
@@ -1615,6 +2272,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const ownerAdminId = emp.ownerAdminId || session.viewedEmployerAdminId || DEMO_ADMIN_ID;
       const ownerEmpKey = emp.ownerEmpKey || makeOwnerEmpKey(ownerAdminId, emp.empCode);
+      const todayIso = getIstTodayIso();
+      const current = attendance.find(
+        (a) => a.empCode === emp.empCode && a.date === todayIso && a.ownerAdminId === ownerAdminId
+      );
+
+      const hasIn = Boolean(current?.checkIn);
+      const hasOut = Boolean(current?.checkOut);
+      const action: 'Clock In' | 'Clock Out' =
+        actionOverride ??
+        (hasIn && !hasOut
+          ? 'Clock Out'
+          : hasIn && hasOut
+          ? 'Clock Out'
+          : 'Clock In');
+
+      if (hasIn && hasOut) {
+        const inTimeIst = `${formatTime12Ist(current!.checkIn)} IST`;
+        const outTimeIst = `${formatTime12Ist(current!.checkOut)} IST`;
+        const msg = `Thank you, ${emp.name}. You have already added both your In Time (${inTimeIst}) and Out Time (${outTimeIst}) for today. Taking you to your In & Out Time summary.`;
+        addToast({
+          title: 'In & Out Time Already Recorded',
+          description: msg,
+          tone: 'info',
+        });
+        return {
+          ok: false,
+          alreadyRecorded: 'Both',
+          action,
+          timeIst: outTimeIst,
+          message: msg,
+        };
+      }
+
+      if (action === 'Clock In' && hasIn) {
+        const inTimeIst = `${formatTime12Ist(current!.checkIn)} IST`;
+        const msg = `Thank you, ${emp.name}. You have already added your In Time (${inTimeIst}) for today. Taking you to your In & Out Time summary.`;
+        addToast({
+          title: 'In Time Already Added',
+          description: msg,
+          tone: 'info',
+        });
+        return {
+          ok: false,
+          alreadyRecorded: 'Clock In',
+          action: 'Clock In',
+          timeIst: inTimeIst,
+          message: msg,
+        };
+      }
+
+      if (action === 'Clock Out' && hasOut) {
+        const outTimeIst = `${formatTime12Ist(current!.checkOut)} IST`;
+        const msg = `Thank you, ${emp.name}. You have already added your Out Time (${outTimeIst}) for today. Taking you to your In & Out Time summary.`;
+        addToast({
+          title: 'Out Time Already Added',
+          description: msg,
+          tone: 'info',
+        });
+        return {
+          ok: false,
+          alreadyRecorded: 'Clock Out',
+          action: 'Clock Out',
+          timeIst: outTimeIst,
+          message: msg,
+        };
+      }
+
       const cleanedPayload = qrPayload.trim().toUpperCase();
       const ownerStations = qrStations.filter((s) => s.ownerAdminId === ownerAdminId);
       const matchedStation = ownerStations.find(
@@ -1631,28 +2355,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, message: msg };
       }
 
-      const todayIso = getIstTodayIso();
       const now24 = getIstTime24();
       const time12Ist = `${formatTime12Ist(now24)} IST`;
       const stationLabel = matchedStation?.label || 'Office QR Station';
-
-      const current = attendance.find(
-        (a) => a.empCode === emp.empCode && a.date === todayIso && a.ownerAdminId === ownerAdminId
-      );
-      const action: 'Clock In' | 'Clock Out' =
-        actionOverride ??
-        (current?.checkIn && !current.checkOut
-          ? 'Clock Out'
-          : current?.checkIn && current.checkOut
-          ? 'Clock Out'
-          : 'Clock In');
 
       let finalWorked = 0;
       let finalOt = 0;
       let finalStatus: DayAttendanceStatus = 'Present';
       let updatedEntry: DailyAttendanceEntry;
+      let updatedEmpProfile: EmployeeProfile | null = null;
+      let appliedShift: ShiftCode = emp.shift;
+      let appliedShiftNote = '';
 
       if (action === 'Clock In') {
+        const resolved = resolveShiftForQrClockIn(emp, todayIso, now24);
+        appliedShift = resolved.shift;
+
+        const consumesNextShift = Boolean(
+          emp.nextShiftOverride && todayIso >= emp.nextShiftOverride.effectiveDate
+        );
+        const shiftProfileChanged =
+          resolved.shift !== emp.shift ||
+          resolved.shiftStart !== emp.shiftStart ||
+          resolved.shiftEnd !== emp.shiftEnd ||
+          resolved.customWorkHours !== emp.customWorkHours ||
+          consumesNextShift;
+
+        if (shiftProfileChanged) {
+          updatedEmpProfile = {
+            ...emp,
+            shift: resolved.shift,
+            shiftStart: resolved.shiftStart,
+            shiftEnd: resolved.shiftEnd,
+            customWorkHours: resolved.customWorkHours,
+            nextShiftOverride: consumesNextShift
+              ? undefined
+              : sanitizeNextShiftOverride(emp.nextShiftOverride),
+          };
+        }
+
+        appliedShiftNote = resolved.autoFetchedByTime
+          ? ` · Auto-fetched ${resolved.shift}`
+          : resolved.isNextDayOverride
+          ? ` · Scheduled ${resolved.shift}`
+          : '';
+
         updatedEntry = {
           id: current?.id || `${ownerAdminId}__${emp.empCode}-${todayIso}`,
           ownerAdminId,
@@ -1660,19 +2407,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           empCode: emp.empCode,
           date: todayIso,
           status: 'Present',
-          shift: emp.shift,
-          targetHours: emp.customWorkHours,
+          shift: resolved.shift,
+          targetHours: resolved.customWorkHours,
           checkIn: now24,
           workedHours: 0,
           otHours: 0,
           otManualOverride: false,
           source: 'qr',
-          note: `QR Clock In (${stationLabel} · Active shift)`,
+          note: `QR Clock In (${stationLabel} · ${resolved.shift}${appliedShiftNote})`,
         };
       } else {
-        const checkInTime = current?.checkIn || emp.shiftStart;
+        const effectiveToday = getEffectiveShiftForDate(emp, todayIso);
+        const activeShift = current?.shift ?? effectiveToday.shift;
+        const activeTargetHours = current?.targetHours ?? effectiveToday.customWorkHours;
+        const checkInTime =
+          current?.checkIn ||
+          (current?.shift ? SHIFT_DEFINITIONS[current.shift].startTime : effectiveToday.shiftStart);
+
+        appliedShift = activeShift;
         finalWorked = calculateWorkedFromTimes(checkInTime, now24);
-        const classified = classifyAttendanceFromHours(finalWorked, emp.customWorkHours);
+        const classified = classifyAttendanceFromHours(finalWorked, activeTargetHours);
         finalStatus = classified.status;
         finalOt = classified.otHours;
 
@@ -1680,7 +2434,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           finalStatus === 'Absent'
             ? 'Under 4h worked -> Absent'
             : finalStatus === 'Half Day'
-            ? `4h to ${formatHoursLabel(emp.customWorkHours)} -> Half Day`
+            ? `4h to ${formatHoursLabel(activeTargetHours)} -> Half Day`
             : finalOt > 0
             ? `+${formatHoursLabel(finalOt)} OT`
             : 'Full shift completed';
@@ -1692,15 +2446,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           empCode: emp.empCode,
           date: todayIso,
           status: finalStatus,
-          shift: emp.shift,
-          targetHours: emp.customWorkHours,
+          shift: activeShift,
+          targetHours: activeTargetHours,
           checkIn: checkInTime,
           checkOut: now24,
           workedHours: finalWorked,
           otHours: finalOt,
           otManualOverride: false,
           source: 'qr',
-          note: `QR Clock Out (${stationLabel} · ${ruleNote})`,
+          note: `QR Clock Out (${stationLabel} · ${activeShift} · ${ruleNote})`,
         };
       }
 
@@ -1711,7 +2465,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         empCode: emp.empCode,
         empName: emp.name,
         department: emp.department,
-        shift: emp.shift,
+        shift: appliedShift,
         action,
         time24Ist: now24,
         date: todayIso,
@@ -1720,6 +2474,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         otHours: action === 'Clock Out' ? finalOt : undefined,
         statusResult: finalStatus,
       };
+
+      if (updatedEmpProfile) {
+        const savedProfile = updatedEmpProfile;
+        setEmployees((prev) => prev.map((e) => (e.id === savedProfile.id ? savedProfile : e)));
+      }
 
       setAttendance((prev) => {
         const idx = prev.findIndex(
@@ -1735,6 +2494,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLiveScans((prev) => [scanEvent, ...prev].slice(0, 40));
 
       const batch = writeBatch(db);
+      if (updatedEmpProfile) {
+        batch.set(doc(db, 'employees', updatedEmpProfile.id), stripUndefined({ ...updatedEmpProfile }));
+      }
       batch.set(doc(db, 'attendance', updatedEntry.id), stripUndefined({ ...updatedEntry }));
       batch.set(doc(db, 'liveScans', scanEvent.id), stripUndefined({ ...scanEvent }));
       void batch.commit().catch((err) =>
@@ -1750,11 +2512,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const successMsg =
         action === 'Clock In'
-          ? `${emp.name} clocked in at ${time12Ist} (${stationLabel}).`
+          ? `${emp.name} clocked in at ${time12Ist} (${stationLabel}) under ${appliedShift}${appliedShiftNote ? ' (shift auto-fetched)' : ''}.`
           : `${emp.name} clocked out at ${time12Ist}. Worked ${formatHoursLabel(finalWorked)} — ${statusText}.`;
 
       addToast({
-        title: action === 'Clock In' ? 'Clocked In (QR Verified)' : `Clocked Out · ${finalStatus}`,
+        title:
+          action === 'Clock In'
+            ? updatedEmpProfile
+              ? `Clocked In · ${appliedShift} Fetched`
+              : 'Clocked In (QR Verified)'
+            : `Clocked Out · ${finalStatus}`,
         description: successMsg,
         tone: finalStatus === 'Absent' ? 'warning' : 'success',
       });
@@ -1863,7 +2630,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       viewedEmployeeCode: session.viewedEmployeeCode,
       viewedEmployerAdminId: session.viewedEmployerAdminId,
       adminSession: session.adminSession,
+      employeeSession: session.employeeSession,
       rememberedAdminIds: session.rememberedAdminIds,
+      rememberedEmployeeIds: session.rememberedEmployeeIds,
       dbReady,
       orgSettings,
       employees,
@@ -1877,7 +2646,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigate,
       createAdminAccount,
       signInWithAdminCredentials,
+      validateEmployeeCredentialAvailability,
+      createEmployeeAccount,
+      signInWithEmployeeCredentials,
       lookupEmployeeById,
+      signOutEmployee,
       signOut,
       updateOrgSettings,
       addEmployee,
@@ -1886,6 +2659,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       bulkUpdatePayrollRates,
       sharePayrollWithEmployee,
       shareAllPayrollsForMonth,
+      setEmployeeNextDayShift,
+      bulkUpdateEmployees,
+      bulkDeleteEmployees,
       deleteEmployee,
       getMonthEntriesForEmployee,
       getTrackedEntriesForEmployee,
@@ -1912,7 +2688,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigate,
       createAdminAccount,
       signInWithAdminCredentials,
+      validateEmployeeCredentialAvailability,
+      createEmployeeAccount,
+      signInWithEmployeeCredentials,
       lookupEmployeeById,
+      signOutEmployee,
       signOut,
       updateOrgSettings,
       addEmployee,
@@ -1921,6 +2701,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       bulkUpdatePayrollRates,
       sharePayrollWithEmployee,
       shareAllPayrollsForMonth,
+      setEmployeeNextDayShift,
+      bulkUpdateEmployees,
+      bulkDeleteEmployees,
       deleteEmployee,
       getMonthEntriesForEmployee,
       getTrackedEntriesForEmployee,

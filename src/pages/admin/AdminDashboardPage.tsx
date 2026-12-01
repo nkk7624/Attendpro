@@ -40,6 +40,10 @@ export const AdminDashboardPage: React.FC<{
 
   const [search, setSearch] = useState('');
   const [shiftFilter, setShiftFilter] = useState<'All' | ShiftCode>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'PresentToday' | 'AbsentOrLeave'>('All');
+  const [kpiModal, setKpiModal] = useState<'present' | 'absent' | null>(null);
+  const [absentModalTab, setAbsentModalTab] = useState<'absentOrLeave' | 'notMarked'>('absentOrLeave');
+  const [modalSearch, setModalSearch] = useState('');
   const [addOpen, setAddOpen] = useState(false);
 
   // Quick Edit Today modal state
@@ -61,22 +65,53 @@ export const AdminDashboardPage: React.FC<{
     });
   }, [employees, getMonthEntriesForEmployee, todayIso, yearMonth]);
 
+  const presentRows = useMemo(
+    () =>
+      rows.filter(
+        (r) => r.todayEntry?.status === 'Present' || r.todayEntry?.status === 'Half Day'
+      ),
+    [rows]
+  );
+
+  const absentRows = useMemo(
+    () =>
+      rows.filter(
+        (r) => r.todayEntry?.status === 'Absent' || r.todayEntry?.status === 'Leave'
+      ),
+    [rows]
+  );
+
+  const notMarkedRows = useMemo(
+    () => rows.filter((r) => !r.todayEntry),
+    [rows]
+  );
+
   const stats = useMemo(() => {
     const total = employees.length;
-    const present = rows.filter(
-      (r) => r.todayEntry?.status === 'Present' || r.todayEntry?.status === 'Half Day'
-    ).length;
-    const absentOrLeave = rows.filter(
-      (r) => r.todayEntry?.status === 'Absent' || r.todayEntry?.status === 'Leave'
-    ).length;
+    const present = presentRows.length;
+    const absentOrLeave = absentRows.length;
     const totalMonthOt = Math.round(rows.reduce((s, r) => s + r.monthOt, 0) * 100) / 100;
     return { total, present, absentOrLeave, totalMonthOt };
-  }, [employees.length, rows]);
+  }, [absentRows.length, employees.length, presentRows.length, rows]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return rows.filter(({ emp }) => {
+    return rows.filter(({ emp, todayEntry }) => {
       if (shiftFilter !== 'All' && emp.shift !== shiftFilter) return false;
+      if (
+        statusFilter === 'PresentToday' &&
+        todayEntry?.status !== 'Present' &&
+        todayEntry?.status !== 'Half Day'
+      ) {
+        return false;
+      }
+      if (
+        statusFilter === 'AbsentOrLeave' &&
+        todayEntry?.status !== 'Absent' &&
+        todayEntry?.status !== 'Leave'
+      ) {
+        return false;
+      }
       if (q) {
         return (
           emp.name.toLowerCase().includes(q) ||
@@ -86,7 +121,27 @@ export const AdminDashboardPage: React.FC<{
       }
       return true;
     });
-  }, [rows, search, shiftFilter]);
+  }, [rows, search, shiftFilter, statusFilter]);
+
+  const modalRows = useMemo(() => {
+    const base =
+      kpiModal === 'present'
+        ? presentRows
+        : kpiModal === 'absent'
+        ? absentModalTab === 'absentOrLeave'
+          ? absentRows
+          : notMarkedRows
+        : [];
+    const q = modalSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      ({ emp }) =>
+        emp.name.toLowerCase().includes(q) ||
+        emp.empCode.toLowerCase().includes(q) ||
+        emp.department.toLowerCase().includes(q) ||
+        emp.designation.toLowerCase().includes(q)
+    );
+  }, [absentModalTab, absentRows, kpiModal, modalSearch, notMarkedRows, presentRows]);
 
   const openQuickEdit = (emp: EmployeeProfile) => {
     const monthEntries = getMonthEntriesForEmployee(emp.empCode, yearMonth);
@@ -182,27 +237,80 @@ export const AdminDashboardPage: React.FC<{
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('All');
+            setKpiModal(null);
+          }}
+          className={`bg-white border rounded-xl p-4 text-left transition-colors ${
+            statusFilter === 'All'
+              ? 'border-slate-300 ring-1 ring-slate-200'
+              : 'border-slate-200 hover:border-slate-300'
+          }`}
+        >
           <div className="text-xs text-slate-500">Total Employees</div>
           <div className="text-3xl font-display font-bold text-slate-900 font-mono tabular-nums mt-1">
             {stats.total}
           </div>
           <div className="text-xs text-slate-500 mt-1">Across all IST shifts</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Present Today</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('PresentToday');
+            setModalSearch('');
+            setKpiModal('present');
+          }}
+          className={`bg-white border rounded-xl p-4 text-left transition-colors group ${
+            statusFilter === 'PresentToday'
+              ? 'border-emerald-500 ring-1 ring-emerald-500 bg-emerald-50/20'
+              : 'border-slate-200 hover:border-emerald-400'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-500">Present Today</span>
+            <span className="material-symbols-outlined text-base text-emerald-600 opacity-75 group-hover:opacity-100">
+              open_in_full
+            </span>
+          </div>
           <div className="text-3xl font-display font-bold text-emerald-700 font-mono tabular-nums mt-1">
             {stats.present}
           </div>
-          <div className="text-xs text-slate-500 mt-1">Marked working today</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Absent / On Leave</div>
+          <div className="text-xs text-emerald-700 font-medium mt-1">
+            Click to view present list &amp; details
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('AbsentOrLeave');
+            setAbsentModalTab('absentOrLeave');
+            setModalSearch('');
+            setKpiModal('absent');
+          }}
+          className={`bg-white border rounded-xl p-4 text-left transition-colors group ${
+            statusFilter === 'AbsentOrLeave'
+              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/20'
+              : 'border-slate-200 hover:border-rose-400'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-500">Absent / On Leave</span>
+            <span className="material-symbols-outlined text-base text-rose-600 opacity-75 group-hover:opacity-100">
+              open_in_full
+            </span>
+          </div>
           <div className="text-3xl font-display font-bold text-rose-700 font-mono tabular-nums mt-1">
             {stats.absentOrLeave}
           </div>
-          <div className="text-xs text-slate-500 mt-1">Not scheduled or absent</div>
-        </div>
+          <div className="text-xs text-rose-700 font-medium mt-1">
+            Click to view absent &amp; leave list
+          </div>
+        </button>
+
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">Monthly OT Hours</div>
           <div className="text-3xl font-display font-bold text-amber-700 font-mono tabular-nums mt-1">
@@ -333,6 +441,27 @@ export const AdminDashboardPage: React.FC<{
             </div>
 
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {(
+                [
+                  { id: 'All', label: `All (${stats.total})` },
+                  { id: 'PresentToday', label: `Present (${stats.present})` },
+                  { id: 'AbsentOrLeave', label: `Absent / Leave (${stats.absentOrLeave})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap ${
+                    statusFilter === tab.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
               {(['All', 'Shift A', 'Shift B', 'Shift C'] as const).map((s) => (
                 <button
                   key={s}
@@ -399,6 +528,11 @@ export const AdminDashboardPage: React.FC<{
                       <div className="text-[11px] font-mono text-slate-500 tabular-nums">
                         {formatTime12Ist(emp.shiftStart)} – {formatTime12Ist(emp.shiftEnd)}
                       </div>
+                      {emp.nextShiftOverride && (
+                        <div className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-800">
+                          Next ({formatShortDate(emp.nextShiftOverride.effectiveDate)}): {emp.nextShiftOverride.shift}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700 tabular-nums">
                       {formatHoursLabel(emp.customWorkHours)}
@@ -465,6 +599,235 @@ export const AdminDashboardPage: React.FC<{
 
       {/* Add Employee Modal */}
       <EmployeeFormModal open={addOpen} onClose={() => setAddOpen(false)} />
+
+      {/* Present Today / Absent & On Leave Details Modal */}
+      {kpiModal && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden my-6 flex flex-col max-h-[88vh]">
+            <div
+              className={`px-5 py-4 text-white flex items-center justify-between gap-3 ${
+                kpiModal === 'present' ? 'bg-emerald-700' : 'bg-rose-700'
+              }`}
+            >
+              <div>
+                <h3 className="font-display font-bold text-base">
+                  {kpiModal === 'present'
+                    ? `Present Employees Today (${presentRows.length})`
+                    : `Absent & On Leave Employees Today (${absentRows.length})`}
+                </h3>
+                <p className="text-xs text-white/85 mt-0.5">
+                  Date: {formatShortDate(todayIso)} (IST) · Full attendance details for your team
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKpiModal(null)}
+                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10"
+                aria-label="Close list"
+              >
+                <span className="material-symbols-outlined text-xl">close</span>
+              </button>
+            </div>
+
+            <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {kpiModal === 'absent' ? (
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
+                  <button
+                    type="button"
+                    onClick={() => setAbsentModalTab('absentOrLeave')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap ${
+                      absentModalTab === 'absentOrLeave'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    Absent / On Leave ({absentRows.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAbsentModalTab('notMarked')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap ${
+                      absentModalTab === 'notMarked'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    Not Marked Yet ({notMarkedRows.length})
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-emerald-800">
+                  Showing employees marked Present or Half Day today
+                </span>
+              )}
+
+              <div className="relative">
+                <span className="material-symbols-outlined text-slate-400 text-base absolute left-2.5 top-2">
+                  search
+                </span>
+                <input
+                  type="text"
+                  value={modalSearch}
+                  onChange={(e) => setModalSearch(e.target.value)}
+                  placeholder="Filter by name, ID, dept..."
+                  className="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-secondary/30"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-y-auto flex-1">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-500 sticky top-0">
+                    <th className="py-3 px-4">Employee &amp; Role</th>
+                    <th className="py-3 px-4">Shift &amp; Location</th>
+                    <th className="py-3 px-4">Today Status</th>
+                    <th className="py-3 px-4">In / Out (IST)</th>
+                    <th className="py-3 px-4">Worked / OT</th>
+                    <th className="py-3 px-4">Notes</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {modalRows.map(({ emp, todayEntry }) => {
+                    const st = todayEntry?.status ?? 'Not Marked';
+                    const badgeClass =
+                      st === 'Present'
+                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                        : st === 'Half Day'
+                        ? 'text-amber-700 bg-amber-50 border-amber-200'
+                        : st === 'Absent'
+                        ? 'text-rose-700 bg-rose-50 border-rose-200'
+                        : st === 'Leave'
+                        ? 'text-blue-700 bg-blue-50 border-blue-200'
+                        : 'text-slate-600 bg-slate-100 border-slate-200';
+                    return (
+                      <tr key={emp.id} className="hover:bg-slate-50/80">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar
+                              src={emp.avatarUrl}
+                              name={emp.name}
+                              initials={emp.initials}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-900 text-sm truncate">
+                                {emp.name}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500">
+                                {emp.empCode} · {emp.department}
+                              </div>
+                              <div className="text-[11px] text-slate-500">{emp.designation}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-800">{emp.shift}</div>
+                          <div className="font-mono text-[11px] text-slate-500">
+                            {formatTime12Ist(emp.shiftStart)} – {formatTime12Ist(emp.shiftEnd)}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{emp.location}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${badgeClass}`}
+                          >
+                            {st}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-slate-700 tabular-nums">
+                          {todayEntry?.checkIn ? (
+                            <div>
+                              <div>In: {formatTime12Ist(todayEntry.checkIn)}</div>
+                              <div>
+                                Out:{' '}
+                                {todayEntry.checkOut
+                                  ? formatTime12Ist(todayEntry.checkOut)
+                                  : 'Working'}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 font-mono tabular-nums">
+                          {todayEntry && todayEntry.workedHours > 0 ? (
+                            <div>
+                              <div className="font-semibold text-slate-900">
+                                {formatHoursLabel(todayEntry.workedHours)}
+                              </div>
+                              {todayEntry.otHours > 0 && (
+                                <div className="text-amber-700 font-semibold">
+                                  +{formatHoursLabel(todayEntry.otHours)} OT
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">0h 00m</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 max-w-[180px]">
+                          <span className="line-clamp-2">{todayEntry?.note || '—'}</span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setKpiModal(null);
+                                openQuickEdit(emp);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-medium text-slate-700"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setKpiModal(null);
+                                if (onOpenEmployeeCalendar) onOpenEmployeeCalendar(emp.empCode);
+                                else navigate('admin-calendar');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium"
+                            >
+                              Calendar
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {modalRows.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
+                        {kpiModal === 'present'
+                          ? 'No employees are marked Present or Half Day today.'
+                          : absentModalTab === 'absentOrLeave'
+                          ? 'No employees are marked Absent or On Leave today.'
+                          : 'All employees already have an attendance record for today.'}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+              <span className="text-slate-500">
+                Showing {modalRows.length} {modalRows.length === 1 ? 'employee' : 'employees'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setKpiModal(null)}
+                className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Edit Today Modal */}
       {editingEmp && (
