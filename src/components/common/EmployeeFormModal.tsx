@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { EmployeeProfile, NextShiftOverride, ShiftCode } from '../../types/attendpro';
+import { formatFileSize, optimizeEmployeePhotoToWebp } from '../../utils/imageOptimize';
 import {
   formatHoursLabel,
   getIstTodayIso,
@@ -8,6 +9,7 @@ import {
   SHIFT_DEFINITIONS,
   WEEKDAY_NAMES,
 } from '../../utils/shiftEngine';
+import { Avatar } from './Avatar';
 
 interface EmployeeFormModalProps {
   open: boolean;
@@ -62,6 +64,16 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
   const [credError, setCredError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [photoInfo, setPhotoInfo] = useState<{
+    originalBytes: number;
+    optimizedBytes: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+
   useEffect(() => {
     if (!open) return;
     if (employee) {
@@ -104,6 +116,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
         setNextShiftNote('');
       }
       setRecalcOt(true);
+      setAvatarUrl(employee.avatarUrl || '');
     } else {
       const nextNum = 101 + employees.length;
       setEmpCode(`EMP-${nextNum}`);
@@ -133,7 +146,11 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
       setNextShiftEnd(SHIFT_DEFINITIONS['Shift B'].endTime);
       setNextShiftHours(SHIFT_DEFINITIONS['Shift B'].defaultHours);
       setNextShiftNote('');
+      setAvatarUrl('');
     }
+    setPhotoInfo(null);
+    setPhotoProcessing(false);
+    setPhotoError('');
     setEmpPassword('');
     setShowEmpPw(false);
     setCredError('');
@@ -141,6 +158,38 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
   }, [open, employee, employees.length]);
 
   if (!open || !adminSession) return null;
+
+  const previewInitials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('') ||
+    employee?.initials ||
+    'EM';
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoError('');
+    setPhotoProcessing(true);
+    try {
+      const optimized = await optimizeEmployeePhotoToWebp(file);
+      setAvatarUrl(optimized.webpDataUrl);
+      setPhotoInfo({
+        originalBytes: optimized.originalBytes,
+        optimizedBytes: optimized.optimizedBytes,
+        width: optimized.width,
+        height: optimized.height,
+      });
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Unable to process photograph.');
+    } finally {
+      setPhotoProcessing(false);
+    }
+  };
 
   const handleSelectShift = (code: ShiftCode) => {
     setShift(code);
@@ -213,6 +262,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
           location: location.trim() || employee.location || 'Bengaluru HQ',
           joiningDate: joiningDate || employee.joiningDate,
           status,
+          avatarUrl: avatarUrl.trim() || undefined,
           shift,
           shiftStart,
           shiftEnd,
@@ -261,6 +311,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
         location: location.trim() || 'Bengaluru HQ',
         joiningDate,
         status,
+        avatarUrl: avatarUrl.trim() || undefined,
         shift,
         shiftStart,
         shiftEnd,
@@ -319,6 +370,70 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-5 max-h-[82vh] overflow-y-auto">
+          {/* Optional Employee Photograph (Auto-Converted to Fast WebP) */}
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <Avatar
+                src={avatarUrl || undefined}
+                name={name || 'New Employee'}
+                initials={previewInitials}
+                size="xl"
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900">
+                  Employee Photograph <span className="font-normal text-slate-500">(Optional)</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                  Upload any photo format (JPG, PNG, GIF, HEIC, SVG). Automatically optimized to lightweight WebP for instant loading.
+                </p>
+                {photoInfo && (
+                  <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800">
+                    <span>
+                      WebP {photoInfo.width}&times;{photoInfo.height} · {formatFileSize(photoInfo.optimizedBytes)}
+                    </span>
+                    {photoInfo.originalBytes > photoInfo.optimizedBytes && (
+                      <span>
+                        ({Math.round((1 - photoInfo.optimizedBytes / photoInfo.originalBytes) * 100)}% smaller)
+                      </span>
+                    )}
+                  </div>
+                )}
+                {photoError && (
+                  <div className="mt-1 text-[11px] font-medium text-rose-600">{photoError}</div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <label className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer flex items-center gap-1.5 whitespace-nowrap">
+                <span className="material-symbols-outlined text-base text-secondary">add_a_photo</span>
+                <span>
+                  {photoProcessing ? 'Converting...' : avatarUrl ? 'Change Photo' : 'Upload Photo'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={photoProcessing}
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvatarUrl('');
+                    setPhotoInfo(null);
+                    setPhotoError('');
+                  }}
+                  className="px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Basic Details */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>

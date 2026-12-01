@@ -3,6 +3,7 @@ import { Avatar } from '../../components/common/Avatar';
 import { EmployeeFormModal } from '../../components/common/EmployeeFormModal';
 import { useApp } from '../../context/AppContext';
 import type { EmployeeProfile, NextShiftOverride, ShiftCode } from '../../types/attendpro';
+import { formatFileSize, optimizeEmployeePhotoToWebp } from '../../utils/imageOptimize';
 import {
   formatHoursLabel,
   formatShortDate,
@@ -17,6 +18,7 @@ interface InlineDraft {
   name: string;
   department: string;
   status: EmployeeProfile['status'];
+  avatarUrl: string;
   shift: ShiftCode;
   shiftStart: string;
   shiftEnd: string;
@@ -118,6 +120,7 @@ export const AdminEmployeesPage: React.FC<{
         name: emp.name,
         department: emp.department,
         status: emp.status,
+        avatarUrl: emp.avatarUrl || '',
         shift: emp.shift,
         shiftStart: emp.shiftStart,
         shiftEnd: emp.shiftEnd,
@@ -151,6 +154,24 @@ export const AdminEmployeesPage: React.FC<{
     });
   };
 
+  const handleInlinePhotoUpload = async (empId: string, file: File) => {
+    try {
+      const optimized = await optimizeEmployeePhotoToWebp(file);
+      handleInlineField(empId, 'avatarUrl', optimized.webpDataUrl);
+      addToast({
+        title: 'Photo Converted to WebP',
+        description: `Optimized (${optimized.width}×${optimized.height} · ${formatFileSize(optimized.optimizedBytes)}). Click Save List Changes to keep.`,
+        tone: 'success',
+      });
+    } catch (err) {
+      addToast({
+        title: 'Photo Upload Failed',
+        description: err instanceof Error ? err.message : 'Unable to optimize image.',
+        tone: 'error',
+      });
+    }
+  };
+
   const saveAllListEdits = () => {
     let changedCount = 0;
     for (const emp of employees) {
@@ -160,6 +181,7 @@ export const AdminEmployeesPage: React.FC<{
         d.name.trim() !== emp.name ||
         d.department.trim() !== emp.department ||
         d.status !== emp.status ||
+        (d.avatarUrl || '') !== (emp.avatarUrl || '') ||
         d.shift !== emp.shift ||
         d.shiftStart !== emp.shiftStart ||
         d.shiftEnd !== emp.shiftEnd ||
@@ -173,6 +195,7 @@ export const AdminEmployeesPage: React.FC<{
             name: d.name.trim(),
             department: d.department.trim() || emp.department,
             status: d.status,
+            avatarUrl: d.avatarUrl.trim() || undefined,
             shift: d.shift,
             shiftStart: d.shiftStart,
             shiftEnd: d.shiftEnd,
@@ -584,7 +607,12 @@ export const AdminEmployeesPage: React.FC<{
 
                     <td className="py-3.5 px-3">
                       <div className="flex items-center gap-3">
-                        <Avatar src={emp.avatarUrl} name={emp.name} initials={emp.initials} size="sm" />
+                        <Avatar
+                          src={listEditMode && draft ? draft.avatarUrl || undefined : emp.avatarUrl}
+                          name={listEditMode && draft ? draft.name || emp.name : emp.name}
+                          initials={emp.initials}
+                          size="sm"
+                        />
                         <div className="min-w-0">
                           {listEditMode && draft ? (
                             <div className="flex flex-col gap-1">
@@ -600,6 +628,30 @@ export const AdminEmployeesPage: React.FC<{
                                 onChange={(e) => handleInlineField(emp.id, 'department', e.target.value)}
                                 className="h-7 px-2 rounded border border-slate-200 bg-slate-50 text-[11px] text-slate-700 w-40"
                               />
+                              <div className="flex items-center gap-2 pt-0.5">
+                                <label className="text-[11px] font-semibold text-secondary hover:underline cursor-pointer">
+                                  {draft.avatarUrl ? 'Change Photo' : 'Upload Photo'}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (f) void handleInlinePhotoUpload(emp.id, f);
+                                    }}
+                                    className="hidden"
+                                  />
+                                </label>
+                                {draft.avatarUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleInlineField(emp.id, 'avatarUrl', '')}
+                                    className="text-[11px] font-medium text-rose-600 hover:underline"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           ) : (
                             <>

@@ -1428,7 +1428,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ownerEmpKey: makeOwnerEmpKey(ownerAdminId, normalizedCode),
         empCode: normalizedCode,
         initials,
-        avatarUrl: payload.avatarUrl || AVATARS.sarah,
+        avatarUrl: payload.avatarUrl?.trim() ? payload.avatarUrl.trim() : undefined,
         dailyRate: safeDailyRate,
         otHourlyRate: safeOtRate,
         payrollSharedMonths: Array.isArray(payload.payrollSharedMonths)
@@ -1501,6 +1501,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ownerAdminId,
         ownerEmpKey: nextOwnerEmpKey,
         empCode: nextCode,
+        avatarUrl:
+          'avatarUrl' in updates
+            ? updates.avatarUrl?.trim()
+              ? updates.avatarUrl.trim()
+              : undefined
+            : existing.avatarUrl,
         dailyRate: nextDailyRate,
         otHourlyRate: nextOtRate,
         nextShiftOverride: nextNextShiftOverride,

@@ -114,7 +114,11 @@
         "location": { "type": "string", "minLength": 1, "maxLength": 80 },
         "joiningDate": { "type": "string", "minLength": 1, "maxLength": 20 },
         "status": { "type": "string", "enum": ["Active", "On Leave", "Inactive"] },
-        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Optional optimized WebP avatar data URL, HTTPS URL, or local asset path."
+        },
         "shift": { "type": "string", "enum": ["Shift A", "Shift B", "Shift C", "Custom"] },
         "shiftStart": { "type": "string", "minLength": 4, "maxLength": 10 },
         "shiftEnd": { "type": "string", "minLength": 4, "maxLength": 10 },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface AvatarProps {
   src?: string;
@@ -27,12 +27,17 @@ export const Avatar: React.FC<AvatarProps> = ({
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
+
   return (
     <div className={`relative shrink-0 inline-flex ${SIZE_CLASSES[size]} ${className}`}>
       {src && !imgFailed ? (
         <img
           src={src}
           alt={name}
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="w-full h-full rounded-full object-cover object-top ring-1 ring-outline-variant/25"
