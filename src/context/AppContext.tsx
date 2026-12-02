@@ -404,6 +404,13 @@ interface AppContextValue {
     }
   ) => void;
   decideLeaveRequest: (leaveId: string, decision: 'Approved' | 'Declined') => void;
+  applyEmployeeLeave: (payload: {
+    leaveType: LeaveRequestItem['leaveType'];
+    startDate: string;
+    endDate: string;
+    reason: string;
+  }) => Promise<{ ok: boolean; message: string }>;
+  cancelEmployeeLeave: (leaveId: string) => void;
   addAdminLeave: (payload: {
     empCode: string;
     leaveType: LeaveRequestItem['leaveType'];
@@ -2383,7 +2390,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const ownerAdminId = session.adminSession?.adminId;
       if (!ownerAdminId) return;
       const req = leaveRequests.find((l) => l.id === leaveId && l.ownerAdminId === ownerAdminId);
-      if (!req) return;
+      if (!req || req.status === decision) return;
+      if (req.status !== 'Pending') return;
+
       const emp = employees.find(
         (e) => e.empCode === req.empCode && e.ownerAdminId === ownerAdminId
       );
@@ -2392,7 +2401,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updatedLeave: LeaveRequestItem = { ...req, status: decision };
       batch.set(doc(db, 'leaveRequests', leaveId), stripUndefined({ ...updatedLeave }));
 
-      if (decision === 'Approved' && req.status !== 'Approved') {
+      if (decision === 'Approved') {
         const dates = expandDates(req.startDate, req.endDate);
         const createdEntries: DailyAttendanceEntry[] = [];
         for (const date of dates) {
@@ -2449,8 +2458,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
 
       addToast({
-        title: `Leave ${decision}`,
-        description: decision === 'Approved' ? 'Calendar days updated to Leave.' : 'Leave request marked declined.',
+        title: decision === 'Approved' ? 'Leave Approved' : 'Leave Rejected',
+        description:
+          decision === 'Approved'
+            ? `${req.empName} (${req.days}d) approved — calendar updated to Leave.`
+            : `${req.empName}'s ${req.leaveType} request was rejected.`,
         tone: decision === 'Approved' ? 'success' : 'warning',
       });
     },
@@ -2557,6 +2569,131 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [addToast, attendance, employees, session.adminSession]
   );
 
+  const applyEmployeeLeave = useCallback(
+    async (payload: {
+      leaveType: LeaveRequestItem['leaveType'];
+      startDate: string;
+      endDate: string;
+      reason: string;
+    }): Promise<{ ok: boolean; message: string }> => {
+      const emp = employees.find(
+        (e) =>
+          (session.viewedEmployeeId && e.id === session.viewedEmployeeId) ||
+          (session.viewedEmployeeCode &&
+            e.empCode.toUpperCase() === session.viewedEmployeeCode.toUpperCase())
+      );
+      if (!emp) {
+        return { ok: false, message: 'Employee profile not found. Please sign in again.' };
+      }
+
+      const start = (payload.startDate || '').trim();
+      const end = (payload.endDate || start).trim();
+      if (start.length !== 10 || end.length !== 10) {
+        return { ok: false, message: 'Please select valid Start and End dates.' };
+      }
+      if (end < start) {
+        return { ok: false, message: 'End date cannot be earlier than Start date.' };
+      }
+
+      const [sy, sm, sd] = start.split('-').map(Number);
+      const [ey, em, ed] = end.split('-').map(Number);
+      const diffDays =
+        Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000) + 1;
+      if (!Number.isFinite(diffDays) || diffDays < 1) {
+        return { ok: false, message: 'Invalid leave date range.' };
+      }
+      if (diffDays > 60) {
+        return { ok: false, message: 'A single leave request can cover up to 60 days.' };
+      }
+
+      const cleanReason = truncateStr(payload.reason, 300);
+      if (!cleanReason) {
+        return { ok: false, message: 'Please enter a reason for your leave application.' };
+      }
+
+      const hasOverlap = leaveRequests.some(
+        (lv) =>
+          lv.empCode.toUpperCase() === emp.empCode.toUpperCase() &&
+          lv.ownerAdminId === emp.ownerAdminId &&
+          (lv.status === 'Pending' || lv.status === 'Approved') &&
+          lv.startDate <= end &&
+          lv.endDate >= start
+      );
+      if (hasOverlap) {
+        return {
+          ok: false,
+          message: 'You already have a Pending or Approved leave request covering these dates.',
+        };
+      }
+
+      const ownerAdminId = emp.ownerAdminId || session.viewedEmployerAdminId || DEMO_ADMIN_ID;
+      const ownerEmpKey = emp.ownerEmpKey || makeOwnerEmpKey(ownerAdminId, emp.empCode);
+      const newReq: LeaveRequestItem = {
+        id: `lv-${ownerAdminId}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        ownerAdminId,
+        ownerEmpKey,
+        empCode: emp.empCode,
+        empName: truncateStr(emp.name, 100) || emp.empCode,
+        department: truncateStr(emp.department, 80) || 'Operations',
+        leaveType: payload.leaveType,
+        startDate: start,
+        endDate: end,
+        days: diffDays,
+        reason: cleanReason,
+        status: 'Pending',
+        appliedOn: getIstTodayIso(),
+      };
+
+      try {
+        await setDoc(doc(db, 'leaveRequests', newReq.id), stripUndefined({ ...newReq }));
+        setLeaveRequests((prev) =>
+          prev.some((l) => l.id === newReq.id) ? prev : [newReq, ...prev]
+        );
+        addToast({
+          title: 'Leave Request Submitted',
+          description: `${payload.leaveType} (${diffDays}d) sent to Admin for approval.`,
+          tone: 'success',
+        });
+        return { ok: true, message: 'Leave request sent to Admin for approval.' };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Could not submit leave request.';
+        addToast({ title: 'Leave Submit Failed', description: msg, tone: 'error' });
+        return { ok: false, message: msg };
+      }
+    },
+    [
+      addToast,
+      employees,
+      leaveRequests,
+      session.viewedEmployeeCode,
+      session.viewedEmployeeId,
+      session.viewedEmployerAdminId,
+    ]
+  );
+
+  const cancelEmployeeLeave = useCallback(
+    (leaveId: string) => {
+      const target = leaveRequests.find(
+        (l) =>
+          l.id === leaveId &&
+          l.status === 'Pending' &&
+          l.empCode.toUpperCase() === session.viewedEmployeeCode.toUpperCase()
+      );
+      if (!target) return;
+
+      setLeaveRequests((prev) => prev.filter((l) => l.id !== leaveId));
+      void deleteDoc(doc(db, 'leaveRequests', leaveId)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, `leaveRequests/${leaveId}`)
+      );
+      addToast({
+        title: 'Leave Request Cancelled',
+        description: `Withdrew pending ${target.leaveType} (${formatShortDate(target.startDate)}).`,
+        tone: 'info',
+      });
+    },
+    [addToast, leaveRequests, session.viewedEmployeeCode]
+  );
+
   const recordQrScan = useCallback(
     (
       empCode: string,
@@ -2592,12 +2729,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const hasIn = Boolean(current?.checkIn);
       const hasOut = Boolean(current?.checkOut);
       const action: 'Clock In' | 'Clock Out' =
-        actionOverride ??
-        (hasIn && !hasOut
-          ? 'Clock Out'
-          : hasIn && hasOut
-          ? 'Clock Out'
-          : 'Clock In');
+        actionOverride ?? (hasIn && !hasOut ? 'Clock Out' : 'Clock In');
 
       const dayRefLabel =
         targetDate !== todayIso ? `your overnight shift (${formatShortDate(targetDate)})` : 'today';
@@ -2637,6 +2769,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      if (action === 'Clock Out' && !hasIn) {
+        const msg = `Please scan QR to Clock In first. In Time and Out Time cannot be saved together in a single scan.`;
+        addToast({
+          title: 'Clock In Required First',
+          description: msg,
+          tone: 'warning',
+        });
+        return {
+          ok: false,
+          action: 'Clock In',
+          message: msg,
+        };
+      }
+
       if (action === 'Clock Out' && hasOut) {
         const outTimeIst = `${formatTime12Ist(current!.checkOut)} IST`;
         const msg = `Thank you, ${emp.name}. You have already added your Out Time (${outTimeIst}) for ${dayRefLabel}. Taking you to your In & Out Time summary.`;
@@ -2654,29 +2800,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      // Brief 2.5s double-trigger guard so simultaneous camera frames/clicks cannot save In & Out at the exact same instant,
+      // while still allowing the employee's intentional 2nd scan to Clock Out immediately afterward.
       const recentScan = lastQrScanRef.current[ownerEmpKey];
-      const sameMinuteClockOut =
-        action === 'Clock Out' &&
-        Boolean(current?.checkIn) &&
-        current!.date === todayIso &&
-        current!.checkIn === now24 &&
-        Boolean(recentScan && recentScan.action === 'Clock In');
-      if (
-        action === 'Clock Out' &&
-        (sameMinuteClockOut ||
-          (recentScan && recentScan.action === 'Clock In' && Date.now() - recentScan.at < 60_000))
-      ) {
+      if (recentScan && Date.now() - recentScan.at < 2500) {
         const inTimeIst = `${formatTime12Ist(current?.checkIn || now24)} IST`;
-        const msg = `Thank you, ${emp.name}. Your In Time (${inTimeIst}) was just recorded. Out Time will not be auto-saved together—scan again later when leaving to Clock Out.`;
-        addToast({
-          title: 'Clock In Already Saved',
-          description: msg,
-          tone: 'info',
-        });
+        const msg = `Your ${recentScan.action} (${inTimeIst}) was just recorded. Scan again when you are ready to Clock Out.`;
         return {
           ok: false,
-          alreadyRecorded: 'Clock In',
-          action: 'Clock In',
+          alreadyRecorded: recentScan.action,
+          action: recentScan.action,
           timeIst: inTimeIst,
           message: msg,
         };
@@ -2749,7 +2882,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const checkInDate = targetDate;
         saveDate = checkInDate;
         const scheduledForCheckInDate = getEffectiveShiftForDate(emp, checkInDate);
-        const checkInTime = current?.checkIn || scheduledForCheckInDate.shiftStart;
+        const checkInTime = current!.checkIn!;
 
         let activeShiftCode: ShiftCode;
         let activeTargetHours: number;
@@ -2809,7 +2942,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const scanEvent: LiveScanEvent = {
-        id: `scan-${ownerAdminId}-${Date.now()}`,
+        id: `scan-${ownerAdminId}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         ownerAdminId,
         ownerEmpKey,
         empCode: emp.empCode,
@@ -3028,6 +3161,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       getTrackedEntriesForEmployee,
       updateAttendanceDay,
       decideLeaveRequest,
+      applyEmployeeLeave,
+      cancelEmployeeLeave,
       addAdminLeave,
       recordQrScan,
       addQrStation,
@@ -3071,6 +3206,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       getTrackedEntriesForEmployee,
       updateAttendanceDay,
       decideLeaveRequest,
+      applyEmployeeLeave,
+      cancelEmployeeLeave,
       addAdminLeave,
       recordQrScan,
       addQrStation,

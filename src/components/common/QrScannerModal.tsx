@@ -328,7 +328,12 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
           if (cancelled) return;
           const video = videoRef.current;
           const canvas = canvasRef.current;
-          if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+          if (
+            !handledScanRef.current &&
+            video &&
+            canvas &&
+            video.readyState === video.HAVE_ENOUGH_DATA
+          ) {
             const w = video.videoWidth;
             const h = video.videoHeight;
             if (w > 0 && h > 0) {
@@ -341,12 +346,14 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                 const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
                 if (decoded && decoded.data) {
                   handleDecodedPayload(decoded.data);
-                  return;
+                  if (!streamRef.current) return;
                 }
               }
             }
           }
-          rafRef.current = requestAnimationFrame(scanFrame);
+          if (!cancelled && streamRef.current) {
+            rafRef.current = requestAnimationFrame(scanFrame);
+          }
         };
         rafRef.current = requestAnimationFrame(scanFrame);
       } catch (err) {
@@ -469,38 +476,47 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
 
         <div className="p-5 flex flex-col gap-4">
           {/* Action Mode Switcher */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
-            {(['Clock In', 'Clock Out'] as const).map((mode) => {
-              const modeSaved = (mode === 'Clock In' && hasIn) || (mode === 'Clock Out' && hasOut);
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  disabled={scanCompleted}
-                  onClick={() => setActionMode(mode)}
-                  className={`py-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60 ${
-                    actionMode === mode
-                      ? mode === 'Clock In'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-primary text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span>{mode} (IST)</span>
-                  {modeSaved && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                        actionMode === mode
-                          ? 'bg-white/20 text-white'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      Saved
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+              {(['Clock In', 'Clock Out'] as const).map((mode) => {
+                const modeSaved = (mode === 'Clock In' && hasIn) || (mode === 'Clock Out' && hasOut);
+                const modeDisabled = scanCompleted || (mode === 'Clock Out' && !hasIn);
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={modeDisabled}
+                    title={mode === 'Clock Out' && !hasIn ? 'Scan QR to Clock In first' : undefined}
+                    onClick={() => setActionMode(mode)}
+                    className={`py-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed ${
+                      actionMode === mode
+                        ? mode === 'Clock In'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-primary text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>{mode} (IST)</span>
+                    {modeSaved && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          actionMode === mode
+                            ? 'bg-white/20 text-white'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        Saved
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {!hasIn && (
+              <div className="text-[11px] text-slate-500 text-center">
+                1st scan saves In Time only · Scan QR a 2nd time later to save Out Time
+              </div>
+            )}
           </div>
 
           {empProfile && qrClockInShift && qrClockOutShift && (

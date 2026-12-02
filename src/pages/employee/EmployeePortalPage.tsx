@@ -4,6 +4,7 @@ import { BrandLogo } from '../../components/common/BrandLogo';
 import { EmployeeCalendarGrid } from '../../components/common/EmployeeCalendarGrid';
 import { QrScannerModal } from '../../components/common/QrScannerModal';
 import { useApp } from '../../context/AppContext';
+import type { LeaveRequestItem } from '../../types/attendpro';
 import {
   buildEmployeeMonthlySummaryRow,
   exportEmployeePayslipExcel,
@@ -43,6 +44,8 @@ export const EmployeePortalPage: React.FC = () => {
     leaveRequests,
     liveScans,
     adminSession,
+    applyEmployeeLeave,
+    cancelEmployeeLeave,
     addToast,
     navigate,
   } = useApp();
@@ -66,6 +69,12 @@ export const EmployeePortalPage: React.FC = () => {
   const [now24, setNow24] = useState(() => getIstTime24());
   const [scannerOpen, setScannerOpen] = useState(false);
   const [highlightTodayTimes, setHighlightTodayTimes] = useState(false);
+  const [leaveTypeInput, setLeaveTypeInput] = useState<LeaveRequestItem['leaveType']>('Paid Leave');
+  const [leaveStartDate, setLeaveStartDate] = useState(() => getIstTodayIso());
+  const [leaveEndDate, setLeaveEndDate] = useState(() => getIstTodayIso());
+  const [leaveReasonInput, setLeaveReasonInput] = useState('');
+  const [leaveSubmitting, setLeaveSubmitting] = useState(false);
+  const [leaveFormError, setLeaveFormError] = useState('');
   const todayTimesRef = useRef<HTMLDivElement | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
@@ -185,6 +194,46 @@ export const EmployeePortalPage: React.FC = () => {
       row: buildEmployeeMonthlySummaryRow(employee, entries),
     };
   }, [employee, getMonthEntriesForEmployee, selectedPayMonth, sharedPayrollMonths]);
+
+  const myPendingLeavesCount = useMemo(
+    () => myLeaves.filter((l) => l.status === 'Pending').length,
+    [myLeaves]
+  );
+
+  const requestedLeaveDays = useMemo(() => {
+    if (!leaveStartDate || !leaveEndDate || leaveEndDate < leaveStartDate) return 0;
+    const [sy, sm, sd] = leaveStartDate.split('-').map(Number);
+    const [ey, em, ed] = leaveEndDate.split('-').map(Number);
+    if (!sy || !sm || !sd || !ey || !em || !ed) return 0;
+    return Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000) + 1;
+  }, [leaveEndDate, leaveStartDate]);
+
+  const selectedLeaveBalance = useMemo(() => {
+    if (!employee) return 0;
+    if (leaveTypeInput === 'Paid Leave') return employee.leaveBalances.paid;
+    if (leaveTypeInput === 'Sick Leave') return employee.leaveBalances.sick;
+    return employee.leaveBalances.casual;
+  }, [employee, leaveTypeInput]);
+
+  const handleApplyLeaveSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLeaveFormError('');
+    setLeaveSubmitting(true);
+    const res = await applyEmployeeLeave({
+      leaveType: leaveTypeInput,
+      startDate: leaveStartDate,
+      endDate: leaveEndDate < leaveStartDate ? leaveStartDate : leaveEndDate,
+      reason: leaveReasonInput,
+    });
+    setLeaveSubmitting(false);
+    if (!res.ok) {
+      setLeaveFormError(res.message);
+      return;
+    }
+    setLeaveReasonInput('');
+    setLeaveStartDate(todayIso);
+    setLeaveEndDate(todayIso);
+  };
 
   const suggestedAction: 'Clock In' | 'Clock Out' =
     todayEntry?.checkIn && !todayEntry.checkOut
@@ -727,11 +776,16 @@ export const EmployeePortalPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('leave')}
-                className={`px-4 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`px-4 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
                   activeTab === 'leave' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                 }`}
               >
-                Leave Balance &amp; Status ({myLeaves.length})
+                <span>Leave Apply &amp; Status ({myLeaves.length})</span>
+                {myPendingLeavesCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                    {myPendingLeavesCount} Pending
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -943,11 +997,131 @@ export const EmployeePortalPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Read-Only Leave History Table */}
+                {/* Apply for Leave Form */}
                 <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                  <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display font-bold text-base text-slate-900">Apply for Leave</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Submit a leave request directly to your Admin for Approve or Reject review.
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono font-semibold text-secondary bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg w-fit tabular-nums">
+                      {leaveTypeInput} Balance: {selectedLeaveBalance}d
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleApplyLeaveSubmit} className="p-5 flex flex-col gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Leave Type *
+                        </label>
+                        <select
+                          value={leaveTypeInput}
+                          onChange={(e) =>
+                            setLeaveTypeInput(e.target.value as LeaveRequestItem['leaveType'])
+                          }
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900"
+                        >
+                          <option value="Paid Leave">Paid Leave ({employee.leaveBalances.paid}d left)</option>
+                          <option value="Sick Leave">Sick Leave ({employee.leaveBalances.sick}d left)</option>
+                          <option value="Casual Leave">Casual Leave ({employee.leaveBalances.casual}d left)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Start Date *
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={leaveStartDate}
+                          onChange={(e) => {
+                            const nextStart = e.target.value;
+                            setLeaveStartDate(nextStart);
+                            if (leaveEndDate < nextStart) {
+                              setLeaveEndDate(nextStart);
+                            }
+                          }}
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          End Date *
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          min={leaveStartDate}
+                          value={leaveEndDate}
+                          onChange={(e) => setLeaveEndDate(e.target.value)}
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-slate-900"
+                        />
+                      </div>
+
+                      <div className="flex flex-col justify-end">
+                        <div className="h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+                          <span className="text-slate-500 font-medium">Duration</span>
+                          <span className="font-mono font-bold text-slate-900 tabular-nums">
+                            {requestedLeaveDays} {requestedLeaveDays === 1 ? 'day' : 'days'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {requestedLeaveDays > selectedLeaveBalance && (
+                      <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg flex items-center gap-2">
+                        <span className="material-symbols-outlined text-base text-amber-700">info</span>
+                        <span>
+                          Requested {requestedLeaveDays} days exceeds your remaining {leaveTypeInput} balance ({selectedLeaveBalance} days). Admin can still review and approve or reject.
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+                      <div className="flex-1">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Reason for Leave *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={300}
+                          value={leaveReasonInput}
+                          onChange={(e) => setLeaveReasonInput(e.target.value)}
+                          placeholder="e.g. Family function, Medical checkup, Personal work..."
+                          className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={leaveSubmitting}
+                        className="h-10 px-5 rounded-lg bg-secondary hover:bg-secondary-container disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap flex items-center justify-center gap-1.5"
+                      >
+                        <span className="material-symbols-outlined text-base">send</span>
+                        <span>{leaveSubmitting ? 'Submitting...' : 'Submit Leave Request'}</span>
+                      </button>
+                    </div>
+
+                    {leaveFormError && (
+                      <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
+                        {leaveFormError}
+                      </div>
+                    )}
+                  </form>
+                </div>
+
+                {/* Leave History Table */}
+                <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <h3 className="font-display font-bold text-base text-slate-900">My Leave History</h3>
-                    <span className="text-xs text-slate-500">Contact admin to request or change leave</span>
+                    <span className="text-xs text-slate-500">
+                      Status updates live when Admin approves or rejects your request
+                    </span>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
@@ -958,6 +1132,7 @@ export const EmployeePortalPage: React.FC = () => {
                           <th className="py-3 px-4">Days</th>
                           <th className="py-3 px-4">Reason</th>
                           <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-sm">
@@ -968,6 +1143,12 @@ export const EmployeePortalPage: React.FC = () => {
                               : lv.status === 'Declined'
                               ? 'text-rose-700 bg-rose-50 border-rose-200'
                               : 'text-amber-700 bg-amber-50 border-amber-200';
+                          const statusLabel =
+                            lv.status === 'Declined'
+                              ? 'Rejected'
+                              : lv.status === 'Pending'
+                              ? 'Pending Approval'
+                              : 'Approved';
                           return (
                             <tr key={lv.id}>
                               <td className="py-3 px-4 font-semibold text-slate-900 text-xs">{lv.leaveType}</td>
@@ -983,16 +1164,29 @@ export const EmployeePortalPage: React.FC = () => {
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${badgeClass}`}
                                 >
-                                  {lv.status}
+                                  {statusLabel}
                                 </span>
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                {lv.status === 'Pending' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => cancelEmployeeLeave(lv.id)}
+                                    className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-rose-50 text-xs font-semibold text-rose-700"
+                                  >
+                                    Cancel
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-slate-400">—</span>
+                                )}
                               </td>
                             </tr>
                           );
                         })}
                         {myLeaves.length === 0 && (
                           <tr>
-                            <td colSpan={5} className="py-8 text-center text-sm text-slate-500">
-                              No leave records found for {employee.empCode}.
+                            <td colSpan={6} className="py-8 text-center text-sm text-slate-500">
+                              No leave records found for {employee.empCode}. Apply above anytime.
                             </td>
                           </tr>
                         )}

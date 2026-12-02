@@ -23,6 +23,11 @@ export const AdminLeavePage: React.FC = () => {
     }
   }, [empCode, employees]);
 
+  const empMap = useMemo(() => {
+    const map = new Map(employees.map((e) => [e.empCode, e]));
+    return map;
+  }, [employees]);
+
   const counts = useMemo(() => {
     return {
       pending: leaveRequests.filter((l) => l.status === 'Pending').length,
@@ -56,7 +61,7 @@ export const AdminLeavePage: React.FC = () => {
         <div>
           <h2 className="font-display font-bold text-2xl text-slate-900">Leave &amp; Approvals</h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Approve or add employee leaves. Approved leaves automatically update the employee&apos;s attendance calendar.
+            Approve or reject employee leave applications. Approved leaves automatically update the employee&apos;s attendance calendar.
           </p>
         </div>
         <button
@@ -85,7 +90,7 @@ export const AdminLeavePage: React.FC = () => {
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Declined</div>
+          <div className="text-xs text-slate-500">Rejected</div>
           <div className="text-2xl font-display font-bold text-rose-700 font-mono tabular-nums mt-1">
             {counts.declined}
           </div>
@@ -94,16 +99,23 @@ export const AdminLeavePage: React.FC = () => {
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
-        {(['All', 'Pending', 'Approved', 'Declined'] as const).map((tab) => (
+        {(
+          [
+            { key: 'All', label: 'All' },
+            { key: 'Pending', label: 'Pending' },
+            { key: 'Approved', label: 'Approved' },
+            { key: 'Declined', label: 'Rejected' },
+          ] as const
+        ).map((tab) => (
           <button
-            key={tab}
+            key={tab.key}
             type="button"
-            onClick={() => setFilter(tab)}
+            onClick={() => setFilter(tab.key)}
             className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap ${
-              filter === tab ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              filter === tab.key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
           >
-            {tab}
+            {tab.label}
           </button>
         ))}
       </div>
@@ -125,6 +137,14 @@ export const AdminLeavePage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filtered.map((req) => {
+                const emp = empMap.get(req.empCode);
+                const leftBal = emp
+                  ? req.leaveType === 'Paid Leave'
+                    ? emp.leaveBalances.paid
+                    : req.leaveType === 'Sick Leave'
+                    ? emp.leaveBalances.sick
+                    : emp.leaveBalances.casual
+                  : null;
                 const badgeClass =
                   req.status === 'Approved'
                     ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
@@ -139,7 +159,14 @@ export const AdminLeavePage: React.FC = () => {
                         {req.empCode} · {req.department}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs font-semibold text-slate-800">{req.leaveType}</td>
+                    <td className="py-3 px-4">
+                      <div className="text-xs font-semibold text-slate-800">{req.leaveType}</div>
+                      {leftBal !== null && (
+                        <div className="text-[11px] font-mono text-slate-500">
+                          Balance: {leftBal}d left
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-700 tabular-nums">
                       {formatShortDate(req.startDate)}
                       {req.endDate !== req.startDate ? ` – ${formatShortDate(req.endDate)}` : ''}
@@ -147,12 +174,14 @@ export const AdminLeavePage: React.FC = () => {
                     <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900 tabular-nums">
                       {req.days}d
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600 max-w-xs truncate">{req.reason}</td>
+                    <td className="py-3 px-4 text-xs text-slate-600 max-w-xs truncate" title={req.reason}>
+                      {req.reason}
+                    </td>
                     <td className="py-3 px-4">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${badgeClass}`}
                       >
-                        {req.status}
+                        {req.status === 'Declined' ? 'Rejected' : req.status}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -168,13 +197,15 @@ export const AdminLeavePage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => decideLeaveRequest(req.id, 'Declined')}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-xs font-semibold text-rose-700"
+                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700"
                           >
-                            Decline
+                            Reject
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">Completed</span>
+                        <span className="text-xs text-slate-400">
+                          {req.status === 'Approved' ? 'Approved' : 'Rejected'}
+                        </span>
                       )}
                     </td>
                   </tr>
