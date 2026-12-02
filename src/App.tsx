@@ -25,6 +25,16 @@ const AppRouter: React.FC = () => {
   );
 
   useEffect(() => {
+    setSelectedCalendarEmpCode(employees[0]?.empCode || '');
+  }, [adminSession?.adminId]);
+
+  useEffect(() => {
+    if (employees.length > 0 && (!selectedCalendarEmpCode || !employees.some((e) => e.empCode === selectedCalendarEmpCode))) {
+      setSelectedCalendarEmpCode(employees[0].empCode);
+    }
+  }, [employees, selectedCalendarEmpCode]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [route]);
 

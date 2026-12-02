@@ -71,6 +71,8 @@ import {
   getEffectiveShiftForDate,
   getIstTime24,
   getIstTodayIso,
+  getIsoWeekday,
+  resolveShiftForQrClockIn,
   SHIFT_DEFINITIONS,
 } from '../utils/shiftEngine';
 
@@ -109,6 +111,39 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
   return out;
 }
 
+function sanitizeEmpCode(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32);
+}
+
+function truncateStr(val: string | undefined, maxLen: number): string {
+  return (val || '').trim().slice(0, maxLen);
+}
+
+async function commitChunkedWrites(
+  ops: Array<
+    | { type: 'set'; col: string; id: string; data: Record<string, unknown> }
+    | { type: 'delete'; col: string; id: string }
+  >
+) {
+  const CHUNK_SIZE = 350;
+  for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+    const batch = writeBatch(db);
+    for (const op of ops.slice(i, i + CHUNK_SIZE)) {
+      if (op.type === 'set') {
+        batch.set(doc(db, op.col, op.id), op.data);
+      } else {
+        batch.delete(doc(db, op.col, op.id));
+      }
+    }
+    await batch.commit();
+  }
+}
+
 function sanitizeNextShiftOverride(
   ov?: NextShiftOverride | null
 ): NextShiftOverride | undefined {
@@ -116,10 +151,10 @@ function sanitizeNextShiftOverride(
   const clean: NextShiftOverride = {
     effectiveDate: ov.effectiveDate,
     shift: ov.shift,
-    shiftStart: ov.shiftStart,
-    shiftEnd: ov.shiftEnd,
+    shiftStart: (ov.shiftStart || '06:00').slice(0, 10),
+    shiftEnd: (ov.shiftEnd || '14:30').slice(0, 10),
     customWorkHours: Math.max(0.5, Math.min(24, Number(ov.customWorkHours) || 8.5)),
-    updatedAt: ov.updatedAt || new Date().toISOString().slice(0, 32),
+    updatedAt: (ov.updatedAt || new Date().toISOString()).slice(0, 32),
   };
   const trimmedNote = ov.note?.trim();
   if (trimmedNote) {
@@ -204,18 +239,22 @@ function getInitialSession(): SessionState {
 }
 
 function expandDates(startIso: string, endIso: string): string[] {
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  if (!sy || !sm || !sd || !ey || !em || !ed) return [startIso];
+  const startMs = Date.UTC(sy, sm - 1, sd);
+  const endMs = Date.UTC(ey, em - 1, ed);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) return [startIso];
   const result: string[] = [];
-  const start = new Date(`${startIso}T00:00:00`);
-  const end = new Date(`${endIso}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return [startIso];
-  const cur = new Date(start);
+  let curMs = startMs;
   let guard = 0;
-  while (cur <= end && guard < 31) {
-    const y = cur.getFullYear();
-    const m = String(cur.getMonth() + 1).padStart(2, '0');
-    const d = String(cur.getDate()).padStart(2, '0');
+  while (curMs <= endMs && guard < 60) {
+    const cur = new Date(curMs);
+    const y = cur.getUTCFullYear();
+    const m = String(cur.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(cur.getUTCDate()).padStart(2, '0');
     result.push(`${y}-${m}-${d}`);
-    cur.setDate(cur.getDate() + 1);
+    curMs += 24 * 60 * 60 * 1000;
     guard++;
   }
   return result;
@@ -324,6 +363,9 @@ interface AppContextValue {
     updates: Partial<EmployeeProfile>,
     recalculateOt?: boolean
   ) => void;
+  updateEmployeesBatch: (
+    items: Array<{ empId: string; updates: Partial<EmployeeProfile>; recalculateOt?: boolean }>
+  ) => number;
   updateEmployeePayroll: (empId: string, dailyRate: number, otHourlyRate: number) => void;
   bulkUpdatePayrollRates: (dailyRate: number, otHourlyRate: number, onlyUnset?: boolean) => void;
   sharePayrollWithEmployee: (empId: string, yearMonth: string) => void;
@@ -421,6 +463,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [session]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('view')) {
+      url.searchParams.delete('view');
+      const cleaned = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '') + url.hash;
+      window.history.replaceState({}, '', cleaned);
+    }
+  }, []);
+
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
@@ -457,6 +509,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       Boolean(session.viewedEmployeeCode);
 
     const activeAdminId = !isEmployeeView ? session.adminSession?.adminId ?? null : null;
+    setDbReady(false);
 
     if (isEmployeeView && session.viewedEmployerAdminId && session.viewedEmployeeCode) {
       const ownerId = session.viewedEmployerAdminId;
@@ -1022,8 +1075,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               targetAdminId = session.adminSession?.adminId || DEMO_ADMIN_ID;
             }
 
+            const cleanTargetName = truncateStr(targetName, 100);
             const initials =
-              targetName
+              cleanTargetName
                 .split(/\s+/)
                 .slice(0, 2)
                 .map((p) => p[0]?.toUpperCase() || '')
@@ -1036,9 +1090,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ownerAdminId: targetAdminId,
               ownerEmpKey: makeOwnerEmpKey(targetAdminId, cleanCode),
               empCode: cleanCode,
-              name: targetName,
+              name: cleanTargetName,
               initials,
-              email: `${normalizedId}@attendpro.in`,
+              email: truncateStr(`${normalizedId}@attendpro.in`, 120),
               phone: '+91 98000 00000',
               designation: 'Team Member',
               department: 'Operations',
@@ -1195,17 +1249,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
 
-        const resolvedDocId = resolvedEmp?.id || acc.employeeDocId;
-        const resolvedName = resolvedEmp?.name || acc.name;
+        if (!resolvedEmp) {
+          return {
+            ok: false,
+            message: `Employee profile for "${acc.empCode}" was removed by your Admin. Please contact your Admin or sign up with a new ID.`,
+          };
+        }
 
-        setEmployees(resolvedEmp ? [resolvedEmp] : []);
+        const resolvedDocId = resolvedEmp.id;
+        const resolvedEmpCode = resolvedEmp.empCode;
+        const resolvedName = resolvedEmp.name;
+
+        setEmployees([resolvedEmp]);
         setAttendance([]);
         setLeaveRequests([]);
         setLiveScans([]);
 
         const empSession: EmployeeSession = {
           empId: acc.empId,
-          empCode: acc.empCode,
+          empCode: resolvedEmpCode,
           name: resolvedName,
           ownerAdminId: acc.ownerAdminId,
           employeeDocId: resolvedDocId,
@@ -1218,15 +1280,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           adminSession: null,
           employeeSession: empSession,
           viewedEmployeeId: resolvedDocId,
-          viewedEmployeeCode: acc.empCode,
+          viewedEmployeeCode: resolvedEmpCode,
           viewedEmployerAdminId: acc.ownerAdminId,
           route: 'employee-portal',
-          rememberedEmployeeIds: Array.from(new Set([acc.empCode, ...prev.rememberedEmployeeIds])).slice(0, 5),
+          rememberedEmployeeIds: Array.from(new Set([resolvedEmpCode, ...prev.rememberedEmployeeIds])).slice(0, 5),
         }));
 
         addToast({
           title: `Welcome, ${resolvedName}`,
-          description: `${acc.empCode} signed in and remembered on this browser.`,
+          description: `${resolvedEmpCode} signed in and remembered on this browser.`,
           tone: 'success',
         });
         return { ok: true, message: 'Signed in.' };
@@ -1370,10 +1432,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const activeAdminId = session.adminSession?.adminId;
       if (!activeAdminId) return;
       setOrgSettings((prev) => {
+        const merged = { ...prev, ...partial };
         const next: OrganizationSettings = {
-          ...prev,
-          ...partial,
+          ...merged,
           ownerAdminId: activeAdminId,
+          companyName: truncateStr(merged.companyName, 120) || 'AttendPro India',
+          timezone: truncateStr(merged.timezone, 80) || 'Asia/Kolkata (IST)',
+          adminName: truncateStr(merged.adminName, 80) || 'Admin',
+          adminEmail: truncateStr(merged.adminEmail, 120) || 'admin@attendpro.in',
+          defaultWeekOffDays: (merged.defaultWeekOffDays || [0]).slice(0, 7),
         };
         void setDoc(doc(db, 'orgSettings', activeAdminId), stripUndefined({ ...next })).catch((err) =>
           handleFirestoreError(err, OperationType.WRITE, `orgSettings/${activeAdminId}`)
@@ -1399,9 +1466,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
-      const normalizedCode = payload.empCode.trim().toUpperCase();
-      if (!normalizedCode || !payload.name.trim()) {
-        addToast({ title: 'Missing Details', description: 'Employee ID and Name are required.', tone: 'error' });
+      const normalizedCode = sanitizeEmpCode(payload.empCode);
+      const cleanName = truncateStr(payload.name, 100);
+      if (!normalizedCode || !cleanName) {
+        addToast({
+          title: 'Missing Details',
+          description: 'Valid Employee ID (letters/numbers/-/_) and Name are required.',
+          tone: 'error',
+        });
         return false;
       }
       if (
@@ -1418,8 +1490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const initials =
-        payload.name
-          .trim()
+        cleanName
           .split(/\s+/)
           .slice(0, 2)
           .map((p) => p[0]?.toUpperCase() || '')
@@ -1434,7 +1505,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ownerAdminId,
         ownerEmpKey: makeOwnerEmpKey(ownerAdminId, normalizedCode),
         empCode: normalizedCode,
+        name: cleanName,
         initials,
+        email: truncateStr(payload.email, 120),
+        phone: truncateStr(payload.phone, 32),
+        designation: truncateStr(payload.designation, 80) || 'Team Member',
+        department: truncateStr(payload.department, 80) || 'Operations',
+        location: truncateStr(payload.location, 80) || 'Bengaluru HQ',
+        joiningDate: truncateStr(payload.joiningDate, 20) || getIstTodayIso(),
+        shiftStart: truncateStr(payload.shiftStart, 10) || '06:00',
+        shiftEnd: truncateStr(payload.shiftEnd, 10) || '14:30',
+        customWorkHours: Math.max(0.5, Math.min(24, Number(payload.customWorkHours) || 8.5)),
+        weekOffDays: (payload.weekOffDays.length > 0 ? payload.weekOffDays : [0]).slice(0, 7),
         avatarUrl: payload.avatarUrl?.trim() ? payload.avatarUrl.trim() : undefined,
         dailyRate: safeDailyRate,
         otHourlyRate: safeOtRate,
@@ -1462,96 +1544,162 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [addToast, employees, session.adminSession]
   );
 
-  const updateEmployee = useCallback(
-    (empId: string, updates: Partial<EmployeeProfile>, recalculateOt = true) => {
-      const ownerAdminId = session.adminSession?.adminId;
-      if (!ownerAdminId) return;
-      const existing = employees.find((e) => e.id === empId && e.ownerAdminId === ownerAdminId);
-      if (!existing) return;
+  const computeEmployeeAndDependentUpdates = useCallback(
+    (
+      ownerAdminId: string,
+      currentEmployees: EmployeeProfile[],
+      currentAttendance: DailyAttendanceEntry[],
+      currentLeaves: LeaveRequestItem[],
+      items: Array<{ empId: string; updates: Partial<EmployeeProfile>; recalculateOt?: boolean }>
+    ) => {
+      const updatedEmpMap = new Map<string, EmployeeProfile>();
+      const codeMigrationMap = new Map<string, { oldCode: string; nextEmp: EmployeeProfile; recalc: boolean }>();
+      let duplicateCodeError: string | null = null;
 
-      const oldCode = existing.empCode;
-      const nextCode = (updates.empCode ?? existing.empCode).trim().toUpperCase();
-      if (
-        nextCode !== oldCode &&
-        employees.some(
-          (e) =>
-            e.id !== empId &&
-            e.ownerAdminId === ownerAdminId &&
-            e.empCode.toUpperCase() === nextCode
-        )
-      ) {
-        addToast({
-          title: 'Duplicate Employee ID',
-          description: `${nextCode} is already assigned in your Admin panel.`,
-          tone: 'error',
-        });
-        return;
-      }
+      for (const item of items) {
+        const existing = currentEmployees.find(
+          (e) => e.id === item.empId && e.ownerAdminId === ownerAdminId
+        );
+        if (!existing) continue;
 
-      const nextOwnerEmpKey = makeOwnerEmpKey(ownerAdminId, nextCode);
-      const nextDailyRate =
-        updates.dailyRate !== undefined
-          ? Math.max(0, Math.min(1000000, Number(updates.dailyRate) || 0))
-          : existing.dailyRate;
-      const nextOtRate =
-        updates.otHourlyRate !== undefined
-          ? Math.max(0, Math.min(100000, Number(updates.otHourlyRate) || 0))
-          : existing.otHourlyRate;
-      const nextNextShiftOverride =
-        'nextShiftOverride' in updates
-          ? sanitizeNextShiftOverride(updates.nextShiftOverride)
-          : sanitizeNextShiftOverride(existing.nextShiftOverride);
+        const oldCode = existing.empCode;
+        const candidateCode = item.updates.empCode !== undefined
+          ? sanitizeEmpCode(item.updates.empCode)
+          : existing.empCode;
+        const nextCode = candidateCode || existing.empCode;
 
-      const nextEmp: EmployeeProfile = {
-        ...existing,
-        ...updates,
-        ownerAdminId,
-        ownerEmpKey: nextOwnerEmpKey,
-        empCode: nextCode,
-        avatarUrl:
-          'avatarUrl' in updates
-            ? updates.avatarUrl?.trim()
-              ? updates.avatarUrl.trim()
-              : undefined
-            : existing.avatarUrl,
-        dailyRate: nextDailyRate,
-        otHourlyRate: nextOtRate,
-        nextShiftOverride: nextNextShiftOverride,
-        autoShiftOnQr:
-          updates.autoShiftOnQr !== undefined
-            ? updates.autoShiftOnQr
-            : existing.autoShiftOnQr ?? true,
-        initials: updates.name
-          ? updates.name
-              .trim()
+        if (
+          nextCode !== oldCode &&
+          currentEmployees.some(
+            (e) =>
+              e.id !== item.empId &&
+              e.ownerAdminId === ownerAdminId &&
+              e.empCode.toUpperCase() === nextCode
+          )
+        ) {
+          duplicateCodeError = nextCode;
+          continue;
+        }
+
+        const nextOwnerEmpKey = makeOwnerEmpKey(ownerAdminId, nextCode);
+        const nextDailyRate =
+          item.updates.dailyRate !== undefined
+            ? Math.max(0, Math.min(1000000, Number(item.updates.dailyRate) || 0))
+            : existing.dailyRate;
+        const nextOtRate =
+          item.updates.otHourlyRate !== undefined
+            ? Math.max(0, Math.min(100000, Number(item.updates.otHourlyRate) || 0))
+            : existing.otHourlyRate;
+        const nextNextShiftOverride =
+          'nextShiftOverride' in item.updates
+            ? sanitizeNextShiftOverride(item.updates.nextShiftOverride)
+            : sanitizeNextShiftOverride(existing.nextShiftOverride);
+
+        const cleanName =
+          item.updates.name !== undefined
+            ? truncateStr(item.updates.name, 100) || existing.name
+            : existing.name;
+
+        const nextEmp: EmployeeProfile = {
+          ...existing,
+          ...item.updates,
+          ownerAdminId,
+          ownerEmpKey: nextOwnerEmpKey,
+          empCode: nextCode,
+          name: cleanName,
+          email:
+            item.updates.email !== undefined
+              ? truncateStr(item.updates.email, 120)
+              : existing.email,
+          phone:
+            item.updates.phone !== undefined
+              ? truncateStr(item.updates.phone, 32)
+              : existing.phone,
+          designation:
+            item.updates.designation !== undefined
+              ? truncateStr(item.updates.designation, 80) || existing.designation
+              : existing.designation,
+          department:
+            item.updates.department !== undefined
+              ? truncateStr(item.updates.department, 80) || existing.department
+              : existing.department,
+          location:
+            item.updates.location !== undefined
+              ? truncateStr(item.updates.location, 80) || existing.location
+              : existing.location,
+          joiningDate:
+            item.updates.joiningDate !== undefined
+              ? truncateStr(item.updates.joiningDate, 20) || existing.joiningDate
+              : existing.joiningDate,
+          shiftStart:
+            item.updates.shiftStart !== undefined
+              ? truncateStr(item.updates.shiftStart, 10) || existing.shiftStart
+              : existing.shiftStart,
+          shiftEnd:
+            item.updates.shiftEnd !== undefined
+              ? truncateStr(item.updates.shiftEnd, 10) || existing.shiftEnd
+              : existing.shiftEnd,
+          customWorkHours:
+            item.updates.customWorkHours !== undefined
+              ? Math.max(0.5, Math.min(24, Number(item.updates.customWorkHours) || existing.customWorkHours))
+              : existing.customWorkHours,
+          weekOffDays:
+            item.updates.weekOffDays !== undefined
+              ? (item.updates.weekOffDays.length > 0 ? item.updates.weekOffDays : [0]).slice(0, 7)
+              : existing.weekOffDays,
+          avatarUrl:
+            'avatarUrl' in item.updates
+              ? item.updates.avatarUrl?.trim()
+                ? item.updates.avatarUrl.trim()
+                : undefined
+              : existing.avatarUrl,
+          dailyRate: nextDailyRate,
+          otHourlyRate: nextOtRate,
+          nextShiftOverride: nextNextShiftOverride,
+          autoShiftOnQr:
+            item.updates.autoShiftOnQr !== undefined
+              ? item.updates.autoShiftOnQr
+              : existing.autoShiftOnQr ?? true,
+          initials:
+            cleanName
               .split(/\s+/)
               .slice(0, 2)
               .map((p) => p[0]?.toUpperCase() || '')
-              .join('') || existing.initials
-          : existing.initials,
-      };
+              .join('') || existing.initials,
+        };
+
+        updatedEmpMap.set(existing.id, nextEmp);
+        codeMigrationMap.set(oldCode, {
+          oldCode,
+          nextEmp,
+          recalc: item.recalculateOt !== false,
+        });
+      }
 
       const changedAttendance: DailyAttendanceEntry[] = [];
-      const nextAttendance = attendance.map((entry) => {
-        if (entry.empCode !== oldCode || entry.ownerAdminId !== ownerAdminId) return entry;
-        const weekday = new Date(`${entry.date}T00:00:00`).getDay();
+      const nextAttendance = currentAttendance.map((entry) => {
+        if (entry.ownerAdminId !== ownerAdminId) return entry;
+        const migration = codeMigrationMap.get(entry.empCode);
+        if (!migration) return entry;
+        const { nextEmp, recalc } = migration;
+        const weekday = getIsoWeekday(entry.date);
         const isWeekOff = nextEmp.weekOffDays.includes(weekday);
 
-        // Preserve & re-detect per-day shift from actual Check-In / Check-Out times instead of forcing profile default
         const hasTimedEntry = Boolean(entry.checkIn);
-        const dayShift = hasTimedEntry
-          ? detectShiftFromCheckInOut(entry.checkIn, entry.checkOut, nextEmp)
-          : null;
+        const dayShift =
+          hasTimedEntry && nextEmp.autoShiftOnQr !== false
+            ? detectShiftFromCheckInOut(entry.checkIn, entry.checkOut, nextEmp)
+            : null;
         const resolvedShift = dayShift?.shift ?? nextEmp.shift;
         const resolvedTarget = dayShift?.targetHours ?? nextEmp.customWorkHours;
 
         let updatedEntry: DailyAttendanceEntry;
-        if (!recalculateOt) {
+        if (!recalc) {
           updatedEntry = {
             ...entry,
             ownerAdminId,
-            ownerEmpKey: nextOwnerEmpKey,
-            empCode: nextCode,
+            ownerEmpKey: nextEmp.ownerEmpKey,
+            empCode: nextEmp.empCode,
             shift: resolvedShift,
             targetHours: resolvedTarget,
           };
@@ -1565,8 +1713,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           updatedEntry = {
             ...entry,
             ownerAdminId,
-            ownerEmpKey: nextOwnerEmpKey,
-            empCode: nextCode,
+            ownerEmpKey: nextEmp.ownerEmpKey,
+            empCode: nextEmp.empCode,
             shift: resolvedShift,
             targetHours: resolvedTarget,
             status: classified.status,
@@ -1579,8 +1727,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           updatedEntry = {
             ...entry,
             ownerAdminId,
-            ownerEmpKey: nextOwnerEmpKey,
-            empCode: nextCode,
+            ownerEmpKey: nextEmp.ownerEmpKey,
+            empCode: nextEmp.empCode,
             shift: resolvedShift,
             targetHours: resolvedTarget,
             otHours: nextOt,
@@ -1589,8 +1737,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           updatedEntry = {
             ...entry,
             ownerAdminId,
-            ownerEmpKey: nextOwnerEmpKey,
-            empCode: nextCode,
+            ownerEmpKey: nextEmp.ownerEmpKey,
+            empCode: nextEmp.empCode,
             shift: resolvedShift,
             targetHours: resolvedTarget,
           };
@@ -1600,12 +1748,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       const changedLeaves: LeaveRequestItem[] = [];
-      const nextLeaves = leaveRequests.map((lv) => {
-        if (lv.empCode !== oldCode || lv.ownerAdminId !== ownerAdminId) return lv;
+      const nextLeaves = currentLeaves.map((lv) => {
+        if (lv.ownerAdminId !== ownerAdminId) return lv;
+        const migration = codeMigrationMap.get(lv.empCode);
+        if (!migration) return lv;
+        const { nextEmp } = migration;
         const nextLv: LeaveRequestItem = {
           ...lv,
           ownerAdminId,
-          ownerEmpKey: nextOwnerEmpKey,
+          ownerEmpKey: nextEmp.ownerEmpKey,
           empCode: nextEmp.empCode,
           empName: nextEmp.name,
           department: nextEmp.department,
@@ -1614,24 +1765,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return nextLv;
       });
 
-      setEmployees((prev) => prev.map((e) => (e.id === empId ? nextEmp : e)));
-      setAttendance(nextAttendance);
-      setLeaveRequests(nextLeaves);
+      return {
+        duplicateCodeError,
+        updatedEmployees: Array.from(updatedEmpMap.values()),
+        nextEmployees: currentEmployees.map((e) => updatedEmpMap.get(e.id) ?? e),
+        changedAttendance,
+        nextAttendance,
+        changedLeaves,
+        nextLeaves,
+      };
+    },
+    []
+  );
+
+  const updateEmployee = useCallback(
+    (empId: string, updates: Partial<EmployeeProfile>, recalculateOt = true) => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId) return;
+
+      const res = computeEmployeeAndDependentUpdates(
+        ownerAdminId,
+        employees,
+        attendance,
+        leaveRequests,
+        [{ empId, updates, recalculateOt }]
+      );
+
+      if (res.duplicateCodeError) {
+        addToast({
+          title: 'Duplicate Employee ID',
+          description: `${res.duplicateCodeError} is already assigned in your Admin panel.`,
+          tone: 'error',
+        });
+        return;
+      }
+
+      if (res.updatedEmployees.length === 0) return;
+      const savedEmp = res.updatedEmployees[0];
+
+      setEmployees(res.nextEmployees);
+      setAttendance(res.nextAttendance);
+      setLeaveRequests(res.nextLeaves);
       setSession((prev) => ({
         ...prev,
         viewedEmployeeCode:
-          prev.viewedEmployeeId === empId ? nextEmp.empCode : prev.viewedEmployeeCode,
+          prev.viewedEmployeeId === empId ? savedEmp.empCode : prev.viewedEmployeeCode,
       }));
 
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'employees', nextEmp.id), stripUndefined({ ...nextEmp }));
-      for (const entry of changedAttendance.slice(0, 300)) {
-        batch.set(doc(db, 'attendance', entry.id), stripUndefined({ ...entry }));
-      }
-      for (const lv of changedLeaves) {
-        batch.set(doc(db, 'leaveRequests', lv.id), stripUndefined({ ...lv }));
-      }
-      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, `employees/${empId}`));
+      const ops = [
+        { type: 'set' as const, col: 'employees', id: savedEmp.id, data: stripUndefined({ ...savedEmp }) },
+        ...res.changedAttendance.map((entry) => ({
+          type: 'set' as const,
+          col: 'attendance',
+          id: entry.id,
+          data: stripUndefined({ ...entry }),
+        })),
+        ...res.changedLeaves.map((lv) => ({
+          type: 'set' as const,
+          col: 'leaveRequests',
+          id: lv.id,
+          data: stripUndefined({ ...lv }),
+        })),
+      ];
+      void commitChunkedWrites(ops).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `employees/${empId}`)
+      );
 
       addToast({
         title: 'Employee Updated',
@@ -1639,7 +1837,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tone: 'success',
       });
     },
-    [addToast, attendance, employees, leaveRequests, session.adminSession]
+    [addToast, attendance, computeEmployeeAndDependentUpdates, employees, leaveRequests, session.adminSession]
+  );
+
+  const updateEmployeesBatch = useCallback(
+    (
+      items: Array<{ empId: string; updates: Partial<EmployeeProfile>; recalculateOt?: boolean }>
+    ): number => {
+      const ownerAdminId = session.adminSession?.adminId;
+      if (!ownerAdminId || items.length === 0) return 0;
+
+      const res = computeEmployeeAndDependentUpdates(
+        ownerAdminId,
+        employees,
+        attendance,
+        leaveRequests,
+        items
+      );
+
+      if (res.updatedEmployees.length === 0) return 0;
+
+      setEmployees(res.nextEmployees);
+      setAttendance(res.nextAttendance);
+      setLeaveRequests(res.nextLeaves);
+
+      const ops = [
+        ...res.updatedEmployees.map((emp) => ({
+          type: 'set' as const,
+          col: 'employees',
+          id: emp.id,
+          data: stripUndefined({ ...emp }),
+        })),
+        ...res.changedAttendance.map((entry) => ({
+          type: 'set' as const,
+          col: 'attendance',
+          id: entry.id,
+          data: stripUndefined({ ...entry }),
+        })),
+        ...res.changedLeaves.map((lv) => ({
+          type: 'set' as const,
+          col: 'leaveRequests',
+          id: lv.id,
+          data: stripUndefined({ ...lv }),
+        })),
+      ];
+      void commitChunkedWrites(ops).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, 'employees')
+      );
+
+      addToast({
+        title: 'Employee List Saved',
+        description: `Updated ${res.updatedEmployees.length} employee${res.updatedEmployees.length === 1 ? '' : 's'} in your Admin panel.`,
+        tone: 'success',
+      });
+      return res.updatedEmployees.length;
+    },
+    [addToast, attendance, computeEmployeeAndDependentUpdates, employees, leaveRequests, session.adminSession]
   );
 
   const updateEmployeePayroll = useCallback(
@@ -1704,11 +1957,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       setEmployees(nextEmployees);
-      const batch = writeBatch(db);
-      for (const emp of updatedList.slice(0, 300)) {
-        batch.set(doc(db, 'employees', emp.id), stripUndefined({ ...emp }));
-      }
-      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
+      void commitChunkedWrites(
+        updatedList.map((emp) => ({
+          type: 'set' as const,
+          col: 'employees',
+          id: emp.id,
+          data: stripUndefined({ ...emp }),
+        }))
+      ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
 
       addToast({
         title: 'Payroll Rates Applied',
@@ -1763,11 +2019,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (updatedList.length > 0) {
         setEmployees(nextEmployees);
-        const batch = writeBatch(db);
-        for (const emp of updatedList.slice(0, 300)) {
-          batch.set(doc(db, 'employees', emp.id), stripUndefined({ ...emp }));
-        }
-        void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
+        void commitChunkedWrites(
+          updatedList.map((emp) => ({
+            type: 'set' as const,
+            col: 'employees',
+            id: emp.id,
+            data: stripUndefined({ ...emp }),
+          }))
+        ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
       }
 
       addToast({
@@ -1857,11 +2116,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updatedList.length === 0) return;
       setEmployees(nextEmployees);
 
-      const batch = writeBatch(db);
-      for (const emp of updatedList.slice(0, 300)) {
-        batch.set(doc(db, 'employees', emp.id), stripUndefined({ ...emp }));
-      }
-      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
+      void commitChunkedWrites(
+        updatedList.map((emp) => ({
+          type: 'set' as const,
+          col: 'employees',
+          id: emp.id,
+          data: stripUndefined({ ...emp }),
+        }))
+      ).catch((err) => handleFirestoreError(err, OperationType.UPDATE, 'employees'));
 
       addToast({
         title: 'Employee List Updated',
@@ -1910,17 +2172,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             : prev.viewedEmployeeCode,
       }));
 
-      const batch = writeBatch(db);
-      for (const emp of targets.slice(0, 150)) {
-        batch.delete(doc(db, 'employees', emp.id));
-      }
-      for (const a of attToDelete.slice(0, 150)) {
-        batch.delete(doc(db, 'attendance', a.id));
-      }
-      for (const l of lvToDelete.slice(0, 100)) {
-        batch.delete(doc(db, 'leaveRequests', l.id));
-      }
-      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.DELETE, 'employees'));
+      const ops = [
+        ...targets.map((emp) => ({ type: 'delete' as const, col: 'employees', id: emp.id })),
+        ...attToDelete.map((a) => ({ type: 'delete' as const, col: 'attendance', id: a.id })),
+        ...lvToDelete.map((l) => ({ type: 'delete' as const, col: 'leaveRequests', id: l.id })),
+      ];
+      void commitChunkedWrites(ops).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, 'employees')
+      );
 
       addToast({
         title: 'Employees Deleted',
@@ -1959,15 +2218,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         viewedEmployeeCode: prev.viewedEmployeeId === empId ? '' : prev.viewedEmployeeCode,
       }));
 
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'employees', empId));
-      for (const a of attToDelete.slice(0, 300)) {
-        batch.delete(doc(db, 'attendance', a.id));
-      }
-      for (const l of lvToDelete) {
-        batch.delete(doc(db, 'leaveRequests', l.id));
-      }
-      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.DELETE, `employees/${empId}`));
+      const ops = [
+        { type: 'delete' as const, col: 'employees', id: empId },
+        ...attToDelete.map((a) => ({ type: 'delete' as const, col: 'attendance', id: a.id })),
+        ...lvToDelete.map((l) => ({ type: 'delete' as const, col: 'leaveRequests', id: l.id })),
+      ];
+      void commitChunkedWrites(ops).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, `employees/${empId}`)
+      );
 
       addToast({
         title: 'Employee Removed',
@@ -2054,11 +2312,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? detectShiftFromCheckInOut(patch.checkIn, patch.checkOut, emp)
           : null;
       const shift: ShiftCode = detected?.shift ?? patch.shift ?? emp.shift ?? 'Shift A';
-      const targetHours =
-        detected?.targetHours ??
-        patch.targetHours ??
-        emp.customWorkHours ??
-        SHIFT_DEFINITIONS[shift].defaultHours;
+      const targetHours = Math.max(
+        0.5,
+        Math.min(
+          24,
+          Number(
+            detected?.targetHours ??
+              patch.targetHours ??
+              emp.customWorkHours ??
+              SHIFT_DEFINITIONS[shift].defaultHours
+          ) || 8.5
+        )
+      );
+      const safeWorked = hasTimedWork
+        ? Math.max(0, Math.min(24, Number(patch.workedHours) || 0))
+        : 0;
+      const safeOt =
+        patch.status === 'Present'
+          ? Math.max(0, Math.min(24, Number(patch.otHours) || 0))
+          : 0;
+      const cleanNote = patch.note?.trim() ? truncateStr(patch.note, 300) : undefined;
 
       const idx = attendance.findIndex(
         (a) => a.empCode === empCode && a.date === date && a.ownerAdminId === ownerAdminId
@@ -2074,13 +2347,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: patch.status,
         shift,
         targetHours,
-        checkIn: hasTimedWork ? patch.checkIn : undefined,
-        checkOut: hasTimedWork ? patch.checkOut : undefined,
-        workedHours: hasTimedWork ? patch.workedHours : 0,
-        otHours: patch.status === 'Present' ? patch.otHours : 0,
+        checkIn: hasTimedWork && patch.checkIn ? truncateStr(patch.checkIn, 10) : undefined,
+        checkOut: hasTimedWork && patch.checkOut ? truncateStr(patch.checkOut, 10) : undefined,
+        workedHours: safeWorked,
+        otHours: safeOt,
         otManualOverride: patch.otManualOverride,
         source: 'admin',
-        note: patch.note,
+        note: cleanNote,
       };
 
       setAttendance((prev) => {
@@ -2138,7 +2411,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             workedHours: 0,
             otHours: 0,
             source: 'leave',
-            note: `${req.leaveType}: ${req.reason}`,
+            note: truncateStr(`${req.leaveType}: ${req.reason}`, 300),
           };
           createdEntries.push(leaveEntry);
           batch.set(doc(db, 'attendance', leaveEntry.id), stripUndefined({ ...leaveEntry }));
@@ -2202,6 +2475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const dates = expandDates(payload.startDate, payload.endDate);
       const ownerEmpKey = makeOwnerEmpKey(ownerAdminId, emp.empCode);
+      const cleanReason = truncateStr(payload.reason, 300) || 'Leave entry added by admin';
       const newReq: LeaveRequestItem = {
         id: `lv-${ownerAdminId}-${Date.now()}`,
         ownerAdminId,
@@ -2213,7 +2487,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         startDate: payload.startDate,
         endDate: payload.endDate,
         days: dates.length,
-        reason: payload.reason.trim() || 'Leave entry added by admin',
+        reason: cleanReason,
         status: payload.status,
         appliedOn: getIstTodayIso(),
       };
@@ -2239,7 +2513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             workedHours: 0,
             otHours: 0,
             source: 'leave',
-            note: `${payload.leaveType}: ${newReq.reason}`,
+            note: truncateStr(`${payload.leaveType}: ${newReq.reason}`, 300),
           };
           createdEntries.push(leaveEntry);
           batch.set(doc(db, 'attendance', leaveEntry.id), stripUndefined({ ...leaveEntry }));
@@ -2381,11 +2655,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const recentScan = lastQrScanRef.current[ownerEmpKey];
+      const sameMinuteClockOut =
+        action === 'Clock Out' &&
+        Boolean(current?.checkIn) &&
+        current!.date === todayIso &&
+        current!.checkIn === now24 &&
+        Boolean(recentScan && recentScan.action === 'Clock In');
       if (
         action === 'Clock Out' &&
-        recentScan &&
-        recentScan.action === 'Clock In' &&
-        Date.now() - recentScan.at < 10_000
+        (sameMinuteClockOut ||
+          (recentScan && recentScan.action === 'Clock In' && Date.now() - recentScan.at < 60_000))
       ) {
         const inTimeIst = `${formatTime12Ist(current?.checkIn || now24)} IST`;
         const msg = `Thank you, ${emp.name}. Your In Time (${inTimeIst}) was just recorded. Out Time will not be auto-saved together—scan again later when leaving to Clock Out.`;
@@ -2420,7 +2699,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const time12Ist = `${formatTime12Ist(now24)} IST`;
-      const stationLabel = matchedStation?.label || 'Office QR Station';
+      const stationLabel = truncateStr(matchedStation?.label || 'Office QR Station', 80);
 
       let finalWorked = 0;
       let finalOt = 0;
@@ -2436,9 +2715,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const consumesNextShift = Boolean(
           emp.nextShiftOverride && todayIso >= emp.nextShiftOverride.effectiveDate
         );
-        const dayDetected = detectShiftFromCheckInOut(now24, undefined, emp);
-        appliedShift = dayDetected.shift;
-        const targetHours = dayDetected.targetHours;
+        const resolvedIn = resolveShiftForQrClockIn(emp, todayIso, now24);
+        appliedShift = resolvedIn.shift;
+        const targetHours = resolvedIn.customWorkHours;
 
         if (consumesNextShift) {
           updatedEmpProfile = {
@@ -2448,7 +2727,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         appliedShiftNote =
-          appliedShift !== emp.shift ? ` · Shift updated from scan time (${appliedShift})` : '';
+          appliedShift !== emp.shift ? ` · ${resolvedIn.sourceLabel}` : '';
 
         updatedEntry = {
           id: `${ownerAdminId}__${emp.empCode}-${saveDate}`,
@@ -2464,17 +2743,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           otHours: 0,
           otManualOverride: false,
           source: 'qr',
-          note: `QR Clock In (${stationLabel} · ${appliedShift}${appliedShiftNote})`,
+          note: truncateStr(`QR Clock In (${stationLabel} · ${appliedShift}${appliedShiftNote})`, 300),
         };
       } else {
         const checkInDate = targetDate;
         saveDate = checkInDate;
-        const checkInTime = current?.checkIn || getEffectiveShiftForDate(emp, checkInDate).shiftStart;
+        const scheduledForCheckInDate = getEffectiveShiftForDate(emp, checkInDate);
+        const checkInTime = current?.checkIn || scheduledForCheckInDate.shiftStart;
 
-        // Always update shift & targetHours dynamically from actual Check-In and Check-Out times
-        const dayDetected = detectShiftFromCheckInOut(checkInTime, now24, emp);
-        const activeShiftCode = dayDetected.shift;
-        const activeTargetHours = dayDetected.targetHours;
+        let activeShiftCode: ShiftCode;
+        let activeTargetHours: number;
+
+        if (emp.autoShiftOnQr === false) {
+          activeShiftCode = current?.shift ?? scheduledForCheckInDate.shift;
+          activeTargetHours = current?.targetHours ?? scheduledForCheckInDate.customWorkHours;
+        } else {
+          const dayDetected = detectShiftFromCheckInOut(checkInTime, now24, emp);
+          activeShiftCode = dayDetected.shift;
+          activeTargetHours =
+            current?.shift === dayDetected.shift && current.targetHours > 0
+              ? current.targetHours
+              : scheduledForCheckInDate.shift === dayDetected.shift
+              ? scheduledForCheckInDate.customWorkHours
+              : dayDetected.targetHours;
+        }
 
         appliedShift = activeShiftCode;
         finalWorked = calculateActualElapsedHours(checkInDate, checkInTime, todayIso, now24);
@@ -2509,7 +2801,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           otHours: finalOt,
           otManualOverride: false,
           source: 'qr',
-          note: `QR Clock Out (${stationLabel} · ${activeShiftCode}${overnightTag} · ${ruleNote})`,
+          note: truncateStr(
+            `QR Clock Out (${stationLabel} · ${activeShiftCode}${overnightTag} · ${ruleNote})`,
+            300
+          ),
         };
       }
 
@@ -2518,16 +2813,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ownerAdminId,
         ownerEmpKey,
         empCode: emp.empCode,
-        empName: emp.name,
-        department: emp.department,
+        empName: truncateStr(emp.name, 100),
+        department: truncateStr(emp.department, 80) || 'Operations',
         shift: appliedShift,
         action,
         time24Ist: now24,
         date: todayIso,
-        stationLabel:
+        stationLabel: truncateStr(
           saveDate !== todayIso
             ? `${stationLabel} · Shift Date ${formatShortDate(saveDate)}`
             : stationLabel,
+          80
+        ),
         workedHours: action === 'Clock Out' ? finalWorked : undefined,
         otHours: action === 'Clock Out' ? finalOt : undefined,
         statusResult: finalStatus,
@@ -2603,12 +2900,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .toUpperCase()
           .replace(/[^A-Z0-9]+/g, '-')
           .replace(/^-|-$/g, '') || `GATE-${Date.now().toString().slice(-4)}`;
+      const cleanLabel = truncateStr(label, 80) || 'Office Entrance';
+      const cleanLocation = truncateStr(location, 80) || 'Main Building';
       const station: QrStation = {
         id: `qr-${ownerAdminId}-${Date.now()}`,
         ownerAdminId,
-        code: `ATTENDPRO:STATION:${adminSlug}-${slug}`,
-        label: label.trim() || 'Office Entrance',
-        location: location.trim() || 'Main Building',
+        code: truncateStr(`ATTENDPRO:STATION:${adminSlug}-${slug}`, 120),
+        label: cleanLabel,
+        location: cleanLocation,
         createdAt: getIstTodayIso(),
       };
       setQrStations((prev) => [station, ...prev]);
@@ -2716,6 +3015,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateOrgSettings,
       addEmployee,
       updateEmployee,
+      updateEmployeesBatch,
       updateEmployeePayroll,
       bulkUpdatePayrollRates,
       sharePayrollWithEmployee,
@@ -2758,6 +3058,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateOrgSettings,
       addEmployee,
       updateEmployee,
+      updateEmployeesBatch,
       updateEmployeePayroll,
       bulkUpdatePayrollRates,
       sharePayrollWithEmployee,

@@ -57,19 +57,6 @@ export const AdminReportsPage: React.FC<{
   const [rateDrafts, setRateDrafts] = useState<Record<string, RateDraft>>({});
   const [payslipRowCode, setPayslipRowCode] = useState<string | null>(null);
 
-  useEffect(() => {
-    setRateDrafts((prev) => {
-      const next: Record<string, RateDraft> = {};
-      for (const emp of employees) {
-        next[emp.id] = prev[emp.id] ?? {
-          dailyRate: String(emp.dailyRate ?? 0),
-          otHourlyRate: String(emp.otHourlyRate ?? 0),
-        };
-      }
-      return next;
-    });
-  }, [employees]);
-
   // Keep drafts synced when employee saved values change externally (e.g. bulk update or modal edit)
   useEffect(() => {
     setRateDrafts(() => {
@@ -134,6 +121,12 @@ export const AdminReportsPage: React.FC<{
   }, [liveRows, search, shiftFilter]);
 
   const totals = useMemo(() => computeSummaryTotals(filteredRows), [filteredRows]);
+
+  useEffect(() => {
+    if (payslipRowCode && !employees.some((e) => e.empCode === payslipRowCode)) {
+      setPayslipRowCode(null);
+    }
+  }, [employees, payslipRowCode]);
 
   const selectedPayslipRow = useMemo(
     () => (payslipRowCode ? liveRows.find((r) => r.emp.empCode === payslipRowCode) ?? null : null),

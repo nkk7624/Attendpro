@@ -8,8 +8,10 @@ import {
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
+  getEffectiveShiftForDate,
   getIstTime24,
   getIstTodayIso,
+  resolveShiftForQrClockIn,
 } from '../../utils/shiftEngine';
 
 interface QrScannerModalProps {
@@ -32,8 +34,20 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
   onClose,
 }) => {
   const { recordQrScan, qrStations, employees, attendance, addToast } = useApp();
-  const todayIso = getIstTodayIso();
-  const now24 = getIstTime24();
+  const [todayIso, setTodayIso] = useState(() => getIstTodayIso());
+  const [now24, setNow24] = useState(() => getIstTime24());
+
+  useEffect(() => {
+    if (!open) return;
+    setTodayIso(getIstTodayIso());
+    setNow24(getIstTime24());
+    const t = window.setInterval(() => {
+      setTodayIso(getIstTodayIso());
+      setNow24(getIstTime24());
+    }, 15000);
+    return () => window.clearInterval(t);
+  }, [open]);
+
   const empProfile = employees.find((e) => e.empCode.toUpperCase() === empCode.toUpperCase());
 
   const activeTodayEntry = useMemo(() => {
@@ -55,11 +69,31 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
     : 'today';
 
   const qrClockInShift = empProfile
-    ? detectShiftFromCheckInOut(now24, undefined, empProfile)
+    ? resolveShiftForQrClockIn(empProfile, todayIso, now24)
     : null;
-  const qrClockOutShift = empProfile
-    ? detectShiftFromCheckInOut(activeTodayEntry?.checkIn || now24, now24, empProfile)
-    : null;
+  const qrClockOutShift = useMemo(() => {
+    if (!empProfile) return null;
+    const checkInDate = activeTodayEntry?.date || todayIso;
+    const scheduled = getEffectiveShiftForDate(empProfile, checkInDate);
+    if (empProfile.autoShiftOnQr === false) {
+      return {
+        shift: activeTodayEntry?.shift ?? scheduled.shift,
+        shiftStart: scheduled.shiftStart,
+        shiftEnd: scheduled.shiftEnd,
+        targetHours: activeTodayEntry?.targetHours ?? scheduled.customWorkHours,
+      };
+    }
+    const detected = detectShiftFromCheckInOut(activeTodayEntry?.checkIn || now24, now24, empProfile);
+    return {
+      ...detected,
+      targetHours:
+        activeTodayEntry?.shift === detected.shift && activeTodayEntry.targetHours > 0
+          ? activeTodayEntry.targetHours
+          : scheduled.shift === detected.shift
+          ? scheduled.customWorkHours
+          : detected.targetHours,
+    };
+  }, [activeTodayEntry?.checkIn, activeTodayEntry?.date, activeTodayEntry?.shift, activeTodayEntry?.targetHours, empProfile, now24, todayIso]);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -356,25 +390,41 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || scanCompleted) return;
     if (alreadyRecordedForMode) {
       handledScanRef.current = false;
       handleDecodedPayload(manualCode || 'ALREADY_RECORDED');
-      e.target.value = '';
       return;
     }
     const reader = new FileReader();
+    reader.onerror = () => {
+      setScanResult({
+        ok: false,
+        message: 'Could not read that image file. Please try another QR photo.',
+      });
+    };
     reader.onload = () => {
       const img = new Image();
+      img.onerror = () => {
+        setScanResult({
+          ok: false,
+          message: 'Unsupported image format. Please upload a PNG, JPG, or WebP QR photo.',
+        });
+      };
       img.onload = () => {
+        const maxSide = 1000;
+        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
         const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
+        canvas.width = w;
+        canvas.height = h;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.drawImage(img, 0, 0);
-        const data = ctx.getImageData(0, 0, img.width, img.height);
-        const decoded = jsQR(data.data, img.width, img.height);
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h);
+        const decoded = jsQR(data.data, w, h);
         if (decoded && decoded.data) {
           handledScanRef.current = false;
           handleDecodedPayload(decoded.data);
@@ -388,7 +438,6 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
-    e.target.value = '';
   };
 
   if (!open) return null;
@@ -464,7 +513,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                       {formatTime12Ist(qrClockInShift.shiftStart)}–
                       {formatTime12Ist(qrClockInShift.shiftEnd)}) · Target:{' '}
                       <span className="font-mono font-semibold text-slate-900">
-                        {formatHoursLabel(qrClockInShift.targetHours)}
+                        {formatHoursLabel(qrClockInShift.customWorkHours)}
                       </span>
                     </>
                   ) : (
@@ -484,9 +533,13 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
               </div>
               <div className="text-[11px] text-indigo-700 font-medium">
                 {actionMode === 'Clock In'
-                  ? `Shift auto-detected from current Clock-In time (${formatTime12Ist(now24)} IST)`
+                  ? empProfile.autoShiftOnQr === false
+                    ? `Using fixed assigned shift (${qrClockInShift.shift})`
+                    : `Shift auto-detected from current Clock-In time (${formatTime12Ist(now24)} IST)`
                   : isOvernightEntry
                   ? `Overnight shift from ${formatShortDate(activeTodayEntry!.date)} · Out saves to check-in date`
+                  : empProfile.autoShiftOnQr === false
+                  ? `Using fixed assigned shift (${qrClockOutShift.shift})`
                   : `Shift updated dynamically from In & Out punch times`}
               </div>
             </div>
@@ -526,9 +579,15 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                 <div>
                   <div className="text-sm font-bold text-white">
                     {bothDone
-                      ? 'Today’s In & Out Time Already Recorded'
+                      ? isOvernightEntry
+                        ? `Overnight Shift (${formatShortDate(activeTodayEntry!.date)}) Already Recorded`
+                        : 'Today’s In & Out Time Already Recorded'
                       : actionMode === 'Clock In'
-                      ? 'In Time Already Added Today'
+                      ? isOvernightEntry
+                        ? `In Time Already Added (${formatShortDate(activeTodayEntry!.date)})`
+                        : 'In Time Already Added Today'
+                      : isOvernightEntry
+                      ? `Out Time Already Added (${formatShortDate(activeTodayEntry!.date)})`
                       : 'Out Time Already Added Today'}
                   </div>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">
@@ -565,7 +624,9 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                   {actionMode} Recorded Successfully
                 </div>
                 <p className="text-xs text-slate-300">
-                  Saved {actionMode} time only. Closing scanner...
+                  {actionMode === 'Clock In'
+                    ? 'In Time saved only — scan again at shift end to record Out Time.'
+                    : 'Out Time saved and daily attendance finalized. Closing scanner...'}
                 </p>
               </div>
             )}
@@ -628,26 +689,35 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (scanCompleted) return;
+                if (alreadyRecordedForMode) {
+                  triggerRedirectToTimes();
+                  return;
+                }
+                if (!manualCode) return;
                 handledScanRef.current = false;
-                handleDecodedPayload(manualCode || 'ALREADY_RECORDED');
+                handleDecodedPayload(manualCode);
               }}
               className="flex flex-col sm:flex-row gap-2"
             >
               <select
                 value={manualCode}
-                disabled={scanCompleted}
+                disabled={scanCompleted || qrStations.length === 0}
                 onChange={(e) => setManualCode(e.target.value)}
                 className="flex-1 h-9 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 disabled:opacity-60"
               >
-                {qrStations.map((st) => (
-                  <option key={st.id} value={st.code}>
-                    {st.label} ({st.code})
-                  </option>
-                ))}
+                {qrStations.length === 0 ? (
+                  <option value="">No QR stations configured</option>
+                ) : (
+                  qrStations.map((st) => (
+                    <option key={st.id} value={st.code}>
+                      {st.label} ({st.code})
+                    </option>
+                  ))
+                )}
               </select>
               <button
                 type="submit"
-                disabled={scanCompleted}
+                disabled={scanCompleted || (!alreadyRecordedForMode && !manualCode)}
                 className="h-9 px-4 rounded-lg bg-secondary hover:bg-secondary-container disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap"
               >
                 {alreadyRecordedForMode ? 'View Saved Time' : `Verify ${actionMode}`}

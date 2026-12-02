@@ -29,6 +29,7 @@ import {
 export const EmployeePortalPage: React.FC = () => {
   const {
     employees,
+    dbReady,
     viewedEmployeeId,
     viewedEmployeeCode,
     employeeSession,
@@ -61,12 +62,12 @@ export const EmployeePortalPage: React.FC = () => {
   const [yearMonth, setYearMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
   const [selectedPayMonth, setSelectedPayMonth] = useState<string>(() => getIstTodayIso().slice(0, 7));
   const [istClock, setIstClock] = useState(() => getIstNowString());
+  const [todayIso, setTodayIso] = useState(() => getIstTodayIso());
+  const [now24, setNow24] = useState(() => getIstTime24());
   const [scannerOpen, setScannerOpen] = useState(false);
   const [highlightTodayTimes, setHighlightTodayTimes] = useState(false);
   const todayTimesRef = useRef<HTMLDivElement | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
-
-  const todayIso = useMemo(() => getIstTodayIso(), []);
 
   useEffect(() => {
     return () => {
@@ -91,11 +92,17 @@ export const EmployeePortalPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    setIdInput(viewedEmployeeCode || '');
+    if (viewedEmployeeCode) {
+      setIdInput(viewedEmployeeCode);
+    }
   }, [viewedEmployeeCode]);
 
   useEffect(() => {
-    const t = window.setInterval(() => setIstClock(getIstNowString()), 15000);
+    const t = window.setInterval(() => {
+      setIstClock(getIstNowString());
+      setTodayIso(getIstTodayIso());
+      setNow24(getIstTime24());
+    }, 15000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -127,8 +134,8 @@ export const EmployeePortalPage: React.FC = () => {
       prevMonthYm !== todayIso.slice(0, 7)
         ? [...getTrackedEntriesForEmployee(employee.empCode, prevMonthYm), ...thisMonthEntries]
         : thisMonthEntries;
-    return findActiveShiftEntry(combined, todayIso, getIstTime24());
-  }, [employee, getTrackedEntriesForEmployee, todayIso, yesterdayIso]);
+    return findActiveShiftEntry(combined, todayIso, now24);
+  }, [employee, getTrackedEntriesForEmployee, now24, todayIso, yesterdayIso]);
 
   const todayEntry = activeShift.entry;
   const activeTargetDate = activeShift.targetDate;
@@ -996,6 +1003,27 @@ export const EmployeePortalPage: React.FC = () => {
               </div>
             )}
           </>
+        ) : employeeSession && dbReady ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center flex flex-col items-center gap-3 max-w-lg mx-auto w-full">
+            <div className="w-11 h-11 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+              <span className="material-symbols-outlined text-2xl">person_off</span>
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-base text-slate-900">
+                Employee Profile Not Found ({employeeSession.empCode})
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                This employee profile may have been deleted or reassigned by your Employer Admin. Sign out to switch ID or contact your Admin.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={signOutEmployee}
+              className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+            >
+              Sign Out &amp; Switch ID
+            </button>
+          </div>
         ) : employeeSession ? (
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
             Loading your Employee Dashboard ({employeeSession.empCode})...

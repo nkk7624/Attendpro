@@ -216,14 +216,16 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCredError('');
-    const safeHours = Math.max(1, Math.min(24, Number(customWorkHours) || 8.5));
+    const safeHours = Math.max(0.5, Math.min(24, Number(customWorkHours) || 8.5));
     const safeWeekOff = weekOffDays.length > 0 ? weekOffDays : [0];
 
-    const cleanCode = empCode
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]+/g, '-')
-      .replace(/^-|-$/g, '') || `EMP-${101 + employees.length}`;
+    const cleanCode = (
+      empCode
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]+/g, '-')
+        .replace(/^-|-$/g, '') || `EMP-${101 + employees.length}`
+    ).slice(0, 32);
 
     const trimmedPw = empPassword.trim();
     if (trimmedPw) {
@@ -243,8 +245,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
             shift: nextShiftCode,
             shiftStart: nextShiftStart,
             shiftEnd: nextShiftEnd,
-            customWorkHours: Math.max(1, Math.min(24, Number(nextShiftHours) || 8.5)),
-            ...(nextShiftNote.trim() ? { note: nextShiftNote.trim() } : {}),
+            customWorkHours: Math.max(0.5, Math.min(24, Number(nextShiftHours) || 8.5)),
+            ...(nextShiftNote.trim() ? { note: nextShiftNote.trim().slice(0, 200) } : {}),
             updatedAt: new Date().toISOString().slice(0, 32),
           }
         : undefined;
@@ -441,6 +443,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
               <input
                 type="text"
                 required
+                maxLength={32}
                 value={empCode}
                 onChange={(e) => setEmpCode(e.target.value)}
                 placeholder="EMP-107"
@@ -452,6 +455,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
               <input
                 type="text"
                 required
+                maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Rajesh Kumar"
@@ -465,6 +469,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
               <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
               <input
                 type="email"
+                maxLength={120}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@company.in"
@@ -475,6 +480,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
               <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
               <input
                 type="text"
+                maxLength={32}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+91 98xxx xxxxx"
@@ -488,6 +494,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
               <label className="block text-xs font-semibold text-slate-700 mb-1">Role / Designation</label>
               <input
                 type="text"
+                maxLength={80}
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
                 placeholder="Operations Executive"
@@ -513,6 +520,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
               <label className="block text-xs font-semibold text-slate-700 mb-1">Office Location</label>
               <input
                 type="text"
+                maxLength={80}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Bengaluru HQ"
@@ -609,8 +617,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
                 <input
                   type="number"
                   step="0.5"
-                  min="1"
-                  max="16"
+                  min="0.5"
+                  max="24"
                   value={customWorkHours}
                   onChange={(e) => setCustomWorkHours(Number(e.target.value))}
                   className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-mono font-bold text-secondary"
@@ -724,8 +732,8 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
                     <input
                       type="number"
                       step="0.5"
-                      min="1"
-                      max="16"
+                      min="0.5"
+                      max="24"
                       value={nextShiftHours}
                       onChange={(e) => setNextShiftHours(Number(e.target.value))}
                       className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-secondary"
@@ -737,6 +745,7 @@ export const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({ open, empl
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Note for Employee (optional)</label>
                   <input
                     type="text"
+                    maxLength={200}
                     value={nextShiftNote}
                     onChange={(e) => setNextShiftNote(e.target.value)}
                     placeholder="e.g. Covering afternoon rotation tomorrow"

@@ -7,6 +7,7 @@ import {
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
+  getIsoWeekday,
   getIstNowString,
   getIstTodayIso,
   getMonthLabel,
@@ -71,16 +72,17 @@ export function buildEmployeeMonthlySummaryRow(
   let totalWorkedHours = 0;
 
   const normalizedEntries = rawEntries.map((entry) => {
-    const weekday = new Date(`${entry.date}T00:00:00`).getDay();
+    const weekday = getIsoWeekday(entry.date);
     const isWo = emp.weekOffDays.includes(weekday);
     const targetHours = entry.targetHours > 0 ? entry.targetHours : emp.customWorkHours;
 
     if (entry.status === 'Present') {
       presentDays++;
       const worked = Math.max(0, Number(entry.workedHours) || 0);
-      const ot = entry.otManualOverride
-        ? Math.max(0, Number(entry.otHours) || 0)
-        : calculateOtHours(worked, targetHours, isWo);
+      const ot =
+        entry.otManualOverride || entry.source === 'qr'
+          ? Math.max(0, Number(entry.otHours) || 0)
+          : calculateOtHours(worked, targetHours, isWo);
       const reg = Math.max(0, Math.round((worked - ot) * 100) / 100);
       totalWorkedHours += worked;
       otHours += ot;

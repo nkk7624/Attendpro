@@ -255,7 +255,13 @@ export const AdminLeavePage: React.FC = () => {
                   <input
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setStartDate(nextStart);
+                      if (endDate < nextStart) {
+                        setEndDate(nextStart);
+                      }
+                    }}
                     className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono"
                   />
                 </div>
@@ -263,6 +269,7 @@ export const AdminLeavePage: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">End Date</label>
                   <input
                     type="date"
+                    min={startDate}
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono"
@@ -274,6 +281,7 @@ export const AdminLeavePage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Reason</label>
                 <input
                   type="text"
+                  maxLength={300}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Optional reason..."

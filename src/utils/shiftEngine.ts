@@ -73,7 +73,8 @@ export function calculateWorkedFromTimes(checkIn?: string, checkOut?: string): n
   if ([inH, inM, outH, outM].some((n) => Number.isNaN(n))) return 0;
   const startMins = inH * 60 + inM;
   let endMins = outH * 60 + outM;
-  if (endMins <= startMins) {
+  if (endMins === startMins) return 0;
+  if (endMins < startMins) {
     endMins += 24 * 60; // overnight shift (e.g. Shift C 23:00 -> 06:00)
   }
   const diffMins = endMins - startMins;
@@ -188,6 +189,12 @@ export function shiftIsoDate(isoDate: string, deltaDays: number): string {
 
 export function getIstTomorrowIso(): string {
   return shiftIsoDate(getIstTodayIso(), 1);
+}
+
+export function getIsoWeekday(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return 0;
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
 function toMinutes24(hhmm: string): number {
@@ -348,16 +355,13 @@ export function calculateActualElapsedHours(
   if (!checkInHHMM.includes(':') || !checkOutHHMM.includes(':')) return 0;
 
   const outDate = checkOutDateIso || checkInDateIso;
-  if (outDate === checkInDateIso) {
-    return calculateWorkedFromTimes(checkInHHMM, checkOutHHMM);
-  }
-
   const inMs = Date.parse(`${checkInDateIso}T${padHHMM(checkInHHMM)}:00+05:30`);
   const outMs = Date.parse(`${outDate}T${padHHMM(checkOutHHMM)}:00+05:30`);
   if (Number.isNaN(inMs) || Number.isNaN(outMs) || outMs <= inMs) {
     return 0;
   }
-  return Math.round(((outMs - inMs) / 3600000) * 100) / 100;
+  const hours = Math.round(((outMs - inMs) / 3600000) * 100) / 100;
+  return Math.max(0, Math.min(24, hours));
 }
 
 export interface DetectedDayShift {
@@ -397,7 +401,7 @@ export function detectShiftFromCheckInOut(
   const inMins = toMinutes24(checkIn);
   const hasOut = Boolean(checkOut && checkOut.includes(':'));
   const outMins = hasOut ? toMinutes24(checkOut!) : null;
-  const isOvernight = outMins !== null && outMins <= inMins;
+  const isOvernight = outMins !== null && outMins < inMins;
 
   if (employee?.shift === 'Custom') {
     const customStartMins = toMinutes24(employee.shiftStart);

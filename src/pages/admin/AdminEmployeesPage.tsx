@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../../components/common/Avatar';
 import { EmployeeFormModal } from '../../components/common/EmployeeFormModal';
 import { useApp } from '../../context/AppContext';
@@ -22,7 +22,7 @@ interface InlineDraft {
   shift: ShiftCode;
   shiftStart: string;
   shiftEnd: string;
-  customWorkHours: number;
+  customWorkHours: string;
   autoShiftOnQr: boolean;
 }
 
@@ -31,7 +31,7 @@ export const AdminEmployeesPage: React.FC<{
 }> = ({ onOpenEmployeeCalendar }) => {
   const {
     employees,
-    updateEmployee,
+    updateEmployeesBatch,
     deleteEmployee,
     bulkUpdateEmployees,
     bulkDeleteEmployees,
@@ -90,6 +90,14 @@ export const AdminEmployeesPage: React.FC<{
     });
   }, [employees, search, shiftFilter]);
 
+  useEffect(() => {
+    const validIds = new Set(employees.map((e) => e.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+    if (confirmDeleteId && !validIds.has(confirmDeleteId)) {
+      setConfirmDeleteId(null);
+    }
+  }, [confirmDeleteId, employees]);
+
   if (!adminSession) return null;
 
   const allFilteredSelected =
@@ -124,7 +132,7 @@ export const AdminEmployeesPage: React.FC<{
         shift: emp.shift,
         shiftStart: emp.shiftStart,
         shiftEnd: emp.shiftEnd,
-        customWorkHours: emp.customWorkHours,
+        customWorkHours: String(emp.customWorkHours),
         autoShiftOnQr: emp.autoShiftOnQr !== false,
       };
     }
@@ -147,7 +155,7 @@ export const AdminEmployeesPage: React.FC<{
         if (sc !== 'Custom') {
           next.shiftStart = def.startTime;
           next.shiftEnd = def.endTime;
-          next.customWorkHours = def.defaultHours;
+          next.customWorkHours = String(def.defaultHours);
         }
       }
       return { ...prev, [empId]: next };
@@ -173,10 +181,11 @@ export const AdminEmployeesPage: React.FC<{
   };
 
   const saveAllListEdits = () => {
-    let changedCount = 0;
+    const batchItems: Array<{ empId: string; updates: Partial<EmployeeProfile>; recalculateOt?: boolean }> = [];
     for (const emp of employees) {
       const d = inlineDrafts[emp.id];
       if (!d) continue;
+      const parsedHours = Math.max(0.5, Math.min(24, Number(d.customWorkHours) || emp.customWorkHours));
       const isChanged =
         d.name.trim() !== emp.name ||
         d.department.trim() !== emp.department ||
@@ -185,36 +194,37 @@ export const AdminEmployeesPage: React.FC<{
         d.shift !== emp.shift ||
         d.shiftStart !== emp.shiftStart ||
         d.shiftEnd !== emp.shiftEnd ||
-        Number(d.customWorkHours) !== emp.customWorkHours ||
+        parsedHours !== emp.customWorkHours ||
         d.autoShiftOnQr !== (emp.autoShiftOnQr !== false);
 
       if (isChanged && d.name.trim()) {
-        updateEmployee(
-          emp.id,
-          {
-            name: d.name.trim(),
-            department: d.department.trim() || emp.department,
+        batchItems.push({
+          empId: emp.id,
+          updates: {
+            name: d.name.trim().slice(0, 100),
+            department: d.department.trim().slice(0, 80) || emp.department,
             status: d.status,
             avatarUrl: d.avatarUrl.trim() || undefined,
             shift: d.shift,
             shiftStart: d.shiftStart,
             shiftEnd: d.shiftEnd,
-            customWorkHours: Math.max(1, Math.min(24, Number(d.customWorkHours) || 8.5)),
+            customWorkHours: parsedHours,
             autoShiftOnQr: d.autoShiftOnQr,
           },
-          true
-        );
-        changedCount++;
+          recalculateOt: true,
+        });
       }
     }
     setListEditMode(false);
-    if (changedCount === 0) {
+    if (batchItems.length === 0) {
       addToast({
         title: 'No List Changes',
         description: 'Employee list is already up to date.',
         tone: 'info',
       });
+      return;
     }
+    updateEmployeesBatch(batchItems);
   };
 
   const openNextShiftModal = (emp: EmployeeProfile) => {
@@ -731,11 +741,11 @@ export const AdminEmployeesPage: React.FC<{
                           <input
                             type="number"
                             step="0.5"
-                            min="1"
+                            min="0.5"
                             max="24"
                             value={draft.customWorkHours}
                             onChange={(e) =>
-                              handleInlineField(emp.id, 'customWorkHours', Number(e.target.value) || 8.5)
+                              handleInlineField(emp.id, 'customWorkHours', e.target.value)
                             }
                             className="h-8 w-24 px-2 rounded border border-slate-300 bg-white text-xs font-mono font-bold text-secondary"
                           />

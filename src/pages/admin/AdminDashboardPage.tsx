@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../../components/common/Avatar';
 import { EmployeeFormModal } from '../../components/common/EmployeeFormModal';
 import { useApp } from '../../context/AppContext';
@@ -32,10 +32,10 @@ export const AdminDashboardPage: React.FC<{
     addToast,
     liveScans,
   } = useApp();
-  const todayIso = useMemo(() => {
-    const ist = getIstTodayIso();
-    // Default to 2026-11-30 if current clock is Nov 2026, otherwise use actual IST date
-    return ist;
+  const [todayIso, setTodayIso] = useState(() => getIstTodayIso());
+  useEffect(() => {
+    const t = window.setInterval(() => setTodayIso(getIstTodayIso()), 30000);
+    return () => window.clearInterval(t);
   }, []);
   const yearMonth = todayIso.slice(0, 7);
 
@@ -573,7 +573,9 @@ export const AdminDashboardPage: React.FC<{
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-600 tabular-nums">
                       {hasPunchTimes && todayEntry
-                        ? `${formatTime12Ist(todayEntry.checkIn)} – ${formatTime12Ist(todayEntry.checkOut)}`
+                        ? `${formatTime12Ist(todayEntry.checkIn)} – ${
+                            todayEntry.checkOut ? formatTime12Ist(todayEntry.checkOut) : 'Working'
+                          }`
                         : '—'}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900 text-right tabular-nums">
@@ -990,9 +992,11 @@ export const AdminDashboardPage: React.FC<{
                         type="number"
                         step="0.25"
                         min="0"
-                        max="16"
+                        max="24"
                         value={otHours}
-                        onChange={(e) => setOtHours(Math.max(0, Number(e.target.value) || 0))}
+                        onChange={(e) =>
+                          setOtHours(Math.max(0, Math.min(24, Number(e.target.value) || 0)))
+                        }
                         className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono font-bold text-amber-700"
                       />
                     </div>
@@ -1004,6 +1008,7 @@ export const AdminDashboardPage: React.FC<{
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Note</label>
                 <input
                   type="text"
+                  maxLength={300}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Optional note..."

@@ -8,6 +8,7 @@ import {
   formatHoursLabel,
   formatShortDate,
   formatTime12Ist,
+  getIsoWeekday,
   getMonthLabel,
   shiftYearMonth,
   WEEKDAY_NAMES,
@@ -100,10 +101,14 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
     return dates;
   }, [yearMonth]);
 
-  // Keep selectedDate pointing to a relevant tracked date when month changes
+  // Keep selectedDate pointing to a relevant tracked date (or next scheduled shift date) when month changes
   useEffect(() => {
+    const isNextShiftSelected =
+      onlyTracked &&
+      employee.nextShiftOverride?.effectiveDate === selectedDate &&
+      selectedDate.startsWith(yearMonth);
     if (onlyTracked) {
-      if (!selectedDate.startsWith(yearMonth) || !entryByDate.has(selectedDate)) {
+      if (!selectedDate.startsWith(yearMonth) || (!entryByDate.has(selectedDate) && !isNextShiftSelected)) {
         const lastTracked = trackedEntries[trackedEntries.length - 1];
         setSelectedDate(lastTracked ? lastTracked.date : `${yearMonth}-01`);
       }
@@ -111,15 +116,32 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
       const lastTracked = trackedEntries[trackedEntries.length - 1];
       setSelectedDate(lastTracked ? lastTracked.date : `${yearMonth}-01`);
     }
-  }, [entryByDate, onlyTracked, selectedDate, trackedEntries, yearMonth]);
+  }, [employee.nextShiftOverride?.effectiveDate, entryByDate, onlyTracked, selectedDate, trackedEntries, yearMonth]);
 
   const selectedSavedEntry = entryByDate.get(selectedDate);
 
-  // In editable (Admin) mode, allow selecting unmarked days too
+  // In editable (Admin) mode, allow selecting unmarked days too; in onlyTracked mode, allow previewing nextShiftOverride day
   const selectedEntry: DailyAttendanceEntry | undefined = useMemo(() => {
     if (selectedSavedEntry) return selectedSavedEntry;
-    if (onlyTracked) return trackedEntries[trackedEntries.length - 1];
-    const weekday = new Date(`${selectedDate}T00:00:00`).getDay();
+    if (onlyTracked) {
+      if (employee.nextShiftOverride && employee.nextShiftOverride.effectiveDate === selectedDate) {
+        return {
+          id: `${employee.ownerAdminId}__${employee.empCode}-${selectedDate}`,
+          ownerAdminId: employee.ownerAdminId,
+          ownerEmpKey: employee.ownerEmpKey,
+          empCode: employee.empCode,
+          date: selectedDate,
+          status: 'Week Off',
+          shift: employee.nextShiftOverride.shift,
+          targetHours: employee.nextShiftOverride.customWorkHours,
+          workedHours: 0,
+          otHours: 0,
+          note: employee.nextShiftOverride.note || 'Upcoming shift scheduled by Admin',
+        };
+      }
+      return trackedEntries[trackedEntries.length - 1];
+    }
+    const weekday = getIsoWeekday(selectedDate);
     const isWeekOff = employee.weekOffDays.includes(weekday);
     return {
       id: `${employee.ownerAdminId}__${employee.empCode}-${selectedDate}`,
@@ -471,7 +493,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                   }
 
                   if (!entry) {
-                    const weekday = new Date(`${iso}T00:00:00`).getDay();
+                    const weekday = getIsoWeekday(iso);
                     const isWo = employee.weekOffDays.includes(weekday);
                     return (
                       <button
@@ -764,11 +786,11 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                             type="number"
                             step="0.25"
                             min="0"
-                            max="16"
+                            max="24"
                             value={editOtHours}
                             onChange={(e) => {
                               setManualOt(true);
-                              setEditOtHours(Math.max(0, Number(e.target.value) || 0));
+                              setEditOtHours(Math.max(0, Math.min(24, Number(e.target.value) || 0)));
                             }}
                             className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono text-amber-700 font-semibold focus:outline-none focus:ring-2 focus:ring-secondary/30"
                           />
@@ -784,6 +806,7 @@ export const EmployeeCalendarGrid: React.FC<EmployeeCalendarGridProps> = ({
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Note</label>
                     <input
                       type="text"
+                      maxLength={300}
                       value={editNote}
                       onChange={(e) => setEditNote(e.target.value)}
                       placeholder="Optional note for this day..."
